@@ -12,6 +12,7 @@ import { StudioViewport } from './viewport/studioViewport.ts';
 import { closeDiodeModal, formatCharge, openDiodeModal, openReportModal } from './ui/modals.ts';
 import { getShoppeItem, renderShoppeModal, ShoppeBasket, syncShoppeBadge, type ShoppeKey } from './ui/shoppe.ts';
 import { linkifyReferences } from './ui/references.ts';
+import { initServiceWorkerUpdates } from './ui/pwaUpdate.ts';
 import { LabAudio } from './audio.js';
 
 const canvas = document.getElementById('arena') as HTMLCanvasElement;
@@ -1300,6 +1301,7 @@ function frame(now: number) {
   },
 };
 
+initServiceWorkerUpdates();
 syncShoppeBadge(shoppeBasket);
 sampleGraph(true);
 syncUI();

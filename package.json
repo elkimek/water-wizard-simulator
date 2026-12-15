@@ -13,7 +13,7 @@
   "scripts": {
     "dev": "vite",
     "start": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node -e \"const fs=require('node:fs');const p='dist/sw.js';if(fs.existsSync(p))fs.writeFileSync(p,fs.readFileSync(p,'utf8').replace('__WWS_BUILD_VERSION__','v3-'+Date.now().toString(36)))\"",
     "preview": "vite preview",
     "test": "node --experimental-strip-types tests/core.test.ts",
     "verify": "node --experimental-strip-types tests/core.test.ts"
