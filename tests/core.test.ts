@@ -1,0 +1,373 @@
+import assert from 'node:assert/strict';
+import * as engine from '../src/core/engine.ts';
+import type { LabAction, ProtocolId } from '../src/core/types.ts';
+
+function run(actions: LabAction[], protocol: ProtocolId = 'classic_9v_bag') {
+  let s = engine.setup({}, { protocol });
+  for (const act of actions) {
+    const chk = engine.validateAction(s, 'player', act);
+    assert.equal(chk.ok, true, `Validation failed for ${JSON.stringify(act)}: ${chk.error}`);
+    s = engine.applyAction(s, 'player', act, {});
+  }
+  return s;
+}
+
+console.log('=== Phase 1: Core Engine, 6 Lessons, Sandbox & 12 Hazard Invariants ===');
+
+// 1. All 6 guided lessons pass cleanly via referenceRoute
+for (const pid of [
+  'classic_9v_bag',
+  'new_9v_dual',
+  'classic_zapper_glass',
+  'hypercharge_zapper',
+  'bdd_formate',
+  'super_zapper',
+] as ProtocolId[]) {
+  const s = run(engine.referenceRoute(pid), pid);
+  const sum = engine.summarize(s);
+  assert.equal(sum.phase, 'win', `Lesson ${pid} failed to win: ${JSON.stringify(sum)}`);
+  assert.equal(s.safety.shocks, 0, `Lesson ${pid} had shocks`);
+  assert.equal(s.safety.arcs, 0, `Lesson ${pid} had arcs`);
+  assert.equal(s.safety.backwashEvents, 0, `Lesson ${pid} had backwash`);
+  assert.equal(s.preservation.vinolokSealed, true, `Lesson ${pid} not Vinolok sealed`);
+  if (pid === 'bdd_formate') assert.equal(sum.species, 'HCOO-');
+  if (pid === 'super_zapper') assert.ok(sum.bwUcL <= -14000, `Expected Shoppe grade, got ${sum.bwUcL}`);
+  console.log(`[PASS] Lesson ${pid}:`, sum);
+}
+
+// 2. Empty-Bench Sandbox + auto 2-vessel detection + place_tool / remove_item
+{
+  let s = engine.setup({}, { protocol: 'sandbox' });
+  let v = engine.viewFor(s);
+  assert.equal(v.power.type, null);
+  assert.equal(v.vesselA.type, null);
+  assert.equal(v.vesselB.type, null);
+  assert.equal(v.benchTools.meter, false);
+  assert.equal(v.benchTools.ground, false);
+  assert.equal(v.benchTools.preserve, false);
+  assert.equal(engine.getGuidedStep(v).isSandbox, true);
+
+  s = run([
+    { type: 'set_power', power: 'zapper' },
+    { type: 'set_vessel', target: 'A', vessel: 'thin_beaker' },
+    { type: 'toggle_foil', target: 'A' },
+    { type: 'toggle_insulation', target: 'A' },
+    { type: 'fill_water', target: 'A', water: 'co2_distilled' },
+    { type: 'set_electrode', target: 'A', electrode: 'bdd' },
+    { type: 'set_vessel', target: 'B', vessel: 'thin_beaker' },
+    { type: 'toggle_foil', target: 'B' },
+    { type: 'toggle_insulation', target: 'B' },
+    { type: 'fill_water', target: 'B', water: 'tap' },
+    { type: 'set_electrode', target: 'B', electrode: 'copper' },
+    { type: 'auto_wire_recommended' },
+    { type: 'set_time_scale', scale: 60 },
+    { type: 'toggle_power', on: true },
+    ...Array.from({ length: 30 }, (): LabAction => ({ type: 'tick', dt: 0.25 })),
+  ], 'sandbox');
+  v = engine.viewFor(s);
+  assert.equal(v.circuit.hyperReady, true);
+  assert.ok(v.bwUcL < -500 && v.cwUcL > 500);
+  assert.equal(v.vesselA.ionSpecies, 'HCOO-');
+
+  // Test 2 MΩ Zapper Backwash when turning OFF while dipped!
+  const beforeBw = v.bwUcL;
+  s = engine.applyAction(s, 'player', { type: 'toggle_power', on: false });
+  v = engine.viewFor(s);
+  assert.equal(v.safety.backwashEvents, 1, 'Expected 2 MΩ backwash event');
+  assert.ok(Math.abs(v.bwUcL) < Math.abs(beforeBw) * 0.4, 'Expected heavy charge neutralization from 2 MΩ backwash');
+
+  // Test remove_item & place_tool
+  s = engine.applyAction(s, 'player', { type: 'remove_item', item: 'vesselB' });
+  s = engine.applyAction(s, 'player', { type: 'place_tool', tool: 'meter', placed: true });
+  v = engine.viewFor(s);
+  assert.equal(v.vesselB.type, null);
+  assert.equal(v.benchTools.meter, true);
+  console.log('[PASS] Empty-Bench Sandbox + Auto 2-Vessel + 2 MΩ Zapper Backwash + Tool/Remove');
+}
+
+// 3. Blocking Diode (1N4148 chain) prevents 2 MΩ backwash
+{
+  let s = run([
+    { type: 'set_power', power: 'zapper' },
+    { type: 'toggle_blocking_diode' },
+    { type: 'set_vessel', target: 'A', vessel: 'thin_beaker' },
+    { type: 'toggle_foil', target: 'A' },
+    { type: 'toggle_insulation', target: 'A' },
+    { type: 'fill_water', target: 'A', water: 'distilled' },
+    { type: 'set_electrode', target: 'A', electrode: 'platinum' },
+    { type: 'set_vessel', target: 'B', vessel: 'thin_beaker' },
+    { type: 'toggle_foil', target: 'B' },
+    { type: 'toggle_insulation', target: 'B' },
+    { type: 'fill_water', target: 'B', water: 'tap' },
+    { type: 'set_electrode', target: 'B', electrode: 'copper' },
+    { type: 'auto_wire_recommended' },
+    { type: 'set_time_scale', scale: 60 },
+    { type: 'toggle_power', on: true },
+    ...Array.from({ length: 20 }, (): LabAction => ({ type: 'tick', dt: 0.25 })),
+    { type: 'toggle_power', on: false },
+  ], 'sandbox');
+  assert.equal(s.safety.backwashEvents, 0, 'Blocking diode should prevent backwash');
+  console.log('[PASS] 1N4148 Blocking Diode prevents 2 MΩ backwash');
+}
+
+// 4. All remaining failure & hazard invariants
+{
+  // Direct short circuit
+  const sShort = run([
+    { type: 'set_power', power: 'zapper' },
+    { type: 'connect_wire', from: 'pwr_neg', to: 'pwr_pos', color: 'red' },
+    { type: 'toggle_power', on: true },
+    { type: 'tick', dt: 0.05 },
+  ], 'sandbox');
+  assert.equal(sShort.safety.arcs, 1);
+  assert.equal(sShort.power.isOn, false);
+
+  // Dielectric breakdown (1500 V through 30 µm bag)
+  const sBreak = run([
+    { type: 'set_power', power: 'zapper' },
+    { type: 'set_vessel', target: 'A', vessel: 'plastic_bag' },
+    { type: 'toggle_foil', target: 'A' },
+    { type: 'fill_water', target: 'A', water: 'distilled' },
+    { type: 'set_electrode', target: 'A', electrode: 'platinum' },
+    { type: 'auto_wire_recommended' },
+    { type: 'toggle_power', on: true },
+    { type: 'tick', dt: 0.05 },
+  ], 'sandbox');
+  assert.equal(sBreak.safety.arcs, 1);
+
+  // Bare-hand HV shock
+  const sShock = run([
+    { type: 'set_power', power: 'zapper' },
+    { type: 'set_vessel', target: 'A', vessel: 'thin_beaker' },
+    { type: 'set_electrode', target: 'A', electrode: 'platinum' },
+    { type: 'toggle_power', on: true },
+    { type: 'toggle_dip_electrode', target: 'A' },
+  ], 'sandbox');
+  assert.equal(sShock.safety.shocks, 1);
+
+  // Reversed polarity -> H+ Cursed Water in Vessel A & SIGNED negative −mV pulse on 1 µF meter (#74/#547)
+  const sRev = run([
+    { type: 'set_power', power: 'battery_9v' },
+    { type: 'set_vessel', target: 'A', vessel: 'plastic_bag' },
+    { type: 'toggle_foil', target: 'A' },
+    { type: 'toggle_insulation', target: 'A' },
+    { type: 'fill_water', target: 'A', water: 'distilled' },
+    { type: 'set_electrode', target: 'A', electrode: 'spoon' },
+    { type: 'place_tool', tool: 'meter', placed: true },
+    { type: 'place_tool', tool: 'ground', placed: true },
+    { type: 'connect_wire', from: 'pwr_pos', to: 'elec_a', color: 'red' },
+    { type: 'connect_wire', from: 'pwr_neg', to: 'foil_a', color: 'black' },
+    { type: 'connect_wire', from: 'foil_a', to: 'meter_in', color: 'green' },
+    { type: 'connect_wire', from: 'meter_in', to: 'ground', color: 'green' },
+    { type: 'toggle_power', on: true },
+    ...Array.from({ length: 25 }, (): LabAction => ({ type: 'tick', dt: 0.05 })),
+    { type: 'toggle_dip_electrode', target: 'A', safe: true },
+    { type: 'lift_vessel' },
+  ], 'sandbox');
+  assert.equal(sRev.vesselA.ionSpecies, 'H+');
+  assert.ok(sRev.vesselA.netChargeNc > 15);
+  assert.equal(sRev.measurement.meterMode, 'lift_pulse');
+  assert.ok(sRev.measurement.lastDischargeMv < -15, `Expected negative −mV pulse for Cursed Water, got ${sRev.measurement.lastDischargeMv}`);
+
+  // 1 µF Foil-Cup Charge Meter on 2-Vessel Hypercharge (Vessel A = +V -> BW−, Vessel B = −V -> CW+)
+  const sCup = run([
+    { type: 'set_power', power: 'zapper' },
+    { type: 'set_vessel', target: 'A', vessel: 'thin_beaker' },
+    { type: 'toggle_foil', target: 'A' },
+    { type: 'toggle_insulation', target: 'A' },
+    { type: 'fill_water', target: 'A', water: 'distilled' },
+    { type: 'set_electrode', target: 'A', electrode: 'platinum' },
+    { type: 'set_vessel', target: 'B', vessel: 'thin_beaker' },
+    { type: 'toggle_foil', target: 'B' },
+    { type: 'toggle_insulation', target: 'B' },
+    { type: 'fill_water', target: 'B', water: 'tap' },
+    { type: 'set_electrode', target: 'B', electrode: 'copper' },
+    { type: 'auto_wire_recommended' },
+    { type: 'toggle_gloves' },
+    { type: 'toggle_power', on: true },
+    ...Array.from({ length: 40 }, (): LabAction => ({ type: 'tick', dt: 0.05 })),
+    { type: 'toggle_dip_electrode', target: 'A' },
+    { type: 'toggle_dip_electrode', target: 'B' },
+    { type: 'toggle_power', on: false },
+    { type: 'measure_charge_cup', target: 'A' },
+  ], 'sandbox');
+  assert.equal(sCup.benchTools.meter, true);
+  assert.equal(sCup.measurement.meterMode, 'faraday_cup');
+  assert.equal(sCup.measurement.coulombTestResult?.polarity, 'negative');
+  assert.ok((sCup.measurement.coulombTestResult?.voltageMv ?? 0) > 1000, 'Expected > +1V (+1 µC) on 1 µF meter for Vessel A');
+  const sCupB = engine.applyAction(sCup, 'player', { type: 'measure_charge_cup', target: 'B' });
+  assert.equal(sCupB.measurement.coulombTestResult?.polarity, 'positive');
+  assert.ok((sCupB.measurement.coulombTestResult?.voltageMv ?? 0) < -1000, 'Expected < -1V (-1 µC) on 1 µF meter for Vessel B (CW+)');
+
+  // PCB Diode verification wrong vs right
+  let sD = run([{ type: 'set_power', power: 'zapper' }], 'classic_zapper_glass');
+  sD = engine.applyAction(sD, 'player', { type: 'verify_diode_polarity', side: 'stripe', polarity: 'neg' });
+  assert.equal(sD.power.polarityVerified, false);
+  sD = engine.applyAction(sD, 'player', { type: 'verify_diode_polarity', side: 'stripe', polarity: 'pos' });
+  assert.equal(sD.power.polarityVerified, true);
+
+  // Humid bare foil loses ~85% vs dry
+  const sHumid = run([
+    { type: 'toggle_humidity' },
+    { type: 'set_power', power: 'battery_9v' },
+    { type: 'set_vessel', target: 'A', vessel: 'plastic_bag' },
+    { type: 'toggle_foil', target: 'A' },
+    { type: 'fill_water', target: 'A', water: 'distilled' },
+    { type: 'set_electrode', target: 'A', electrode: 'spoon' },
+    { type: 'auto_wire_recommended' },
+    { type: 'toggle_power', on: true },
+    ...Array.from({ length: 30 }, (): LabAction => ({ type: 'tick', dt: 0.05 })),
+  ], 'sandbox');
+  assert.ok(Math.abs(sHumid.vesselA.boundChargeNc) < 4, `Expected ~85% humid leak (<4 nC), got ${sHumid.vesselA.boundChargeNc}`);
+
+  // CO2 + Platinum stays OH- (only BDD makes HCOO-)
+  const sPt = run([
+    { type: 'set_power', power: 'battery_9v' },
+    { type: 'set_vessel', target: 'A', vessel: 'plastic_bag' },
+    { type: 'toggle_foil', target: 'A' },
+    { type: 'toggle_insulation', target: 'A' },
+    { type: 'fill_water', target: 'A', water: 'co2_distilled' },
+    { type: 'set_electrode', target: 'A', electrode: 'platinum' },
+    { type: 'auto_wire_recommended' },
+    { type: 'toggle_power', on: true },
+    ...Array.from({ length: 25 }, (): LabAction => ({ type: 'tick', dt: 0.05 })),
+    { type: 'toggle_dip_electrode', target: 'A', safe: true },
+    { type: 'lift_vessel' },
+  ], 'sandbox');
+  assert.equal(sPt.vesselA.ionSpecies, 'OH-');
+
+  // Audit Fix 1: Wrong power in Lesson 6 prompts swap (no soft-lock!)
+  const sWrongPwr = run([{ type: 'set_power', power: 'battery_9v' }], 'super_zapper');
+  const stepWrongPwr = engine.getGuidedStep(engine.viewFor(sWrongPwr));
+  assert.equal(stepWrongPwr.shelfHighlight, 'power:super_zapper');
+
+  // Audit Fix 2: Withdrawing Electrode B mid-charge in Lesson 4 prompts re-dip
+  let sMid = run([
+    { type: 'set_power', power: 'zapper' },
+    { type: 'verify_diode_polarity', side: 'stripe', polarity: 'pos' },
+    { type: 'set_vessel', target: 'A', vessel: 'thin_beaker' },
+    { type: 'toggle_foil', target: 'A' },
+    { type: 'toggle_insulation', target: 'A' },
+    { type: 'fill_water', target: 'A', water: 'distilled' },
+    { type: 'set_electrode', target: 'A', electrode: 'platinum' },
+    { type: 'set_vessel', target: 'B', vessel: 'thin_beaker' },
+    { type: 'toggle_foil', target: 'B' },
+    { type: 'toggle_insulation', target: 'B' },
+    { type: 'fill_water', target: 'B', water: 'tap' },
+    { type: 'set_electrode', target: 'B', electrode: 'copper' },
+    { type: 'auto_wire_recommended' },
+    { type: 'toggle_gloves' },
+    { type: 'toggle_power', on: true },
+    { type: 'toggle_dip_electrode', target: 'B' },
+  ], 'hypercharge_zapper');
+  const stepDipB = engine.getGuidedStep(engine.viewFor(sMid));
+  assert.equal(stepDipB.assistAction?.type, 'toggle_dip_electrode');
+
+  // Audit Fix 3: Plastic bag in HV Lesson 3 warns & prompts Thin Beaker swap
+  const sBagHv = run([
+    { type: 'set_power', power: 'zapper' },
+    { type: 'verify_diode_polarity', side: 'stripe', polarity: 'pos' },
+    { type: 'set_vessel', target: 'A', vessel: 'plastic_bag' },
+  ], 'classic_zapper_glass');
+  const stepBagHv = engine.getGuidedStep(engine.viewFor(sBagHv));
+  assert.equal(stepBagHv.shelfHighlight, 'vesselA:thin_beaker');
+
+  // Edit controls: remove_electrode, swap_electrodes, empty_water, set_volume, HV rim flashover
+  let sEdit = run([
+    { type: 'set_power', power: 'super_zapper' },
+    { type: 'set_vessel', target: 'A', vessel: 'thin_beaker' },
+    { type: 'set_volume', target: 'A', volumeMl: 600 },
+    { type: 'set_electrode', target: 'A', electrode: 'copper' },
+    { type: 'set_vessel', target: 'B', vessel: 'thin_beaker' },
+    { type: 'set_electrode', target: 'B', electrode: 'bdd' },
+    { type: 'swap_electrodes' },
+  ], 'sandbox');
+  assert.equal(sEdit.vesselA.volumeMl, 600);
+  assert.equal(sEdit.vesselA.electrode, 'bdd');
+  assert.equal(sEdit.vesselB.electrode, 'copper');
+  sEdit = engine.applyAction(sEdit, 'player', { type: 'remove_electrode', target: 'B' });
+  assert.equal(sEdit.vesselB.electrode, null);
+  sEdit = engine.applyAction(sEdit, 'player', { type: 'fill_water', target: 'A', water: 'distilled' });
+  sEdit = engine.applyAction(sEdit, 'player', { type: 'empty_water', target: 'A' });
+  assert.equal(sEdit.vesselA.waterType, null);
+
+  // Foil height >= 78% at 12kV triggers HV Rim Flashover arc!
+  const sRim = run([
+    { type: 'set_power', power: 'super_zapper' },
+    { type: 'set_vessel', target: 'A', vessel: 'thin_beaker' },
+    { type: 'toggle_foil', target: 'A' },
+    { type: 'set_foil_height', target: 'A', heightPct: 84 },
+    { type: 'fill_water', target: 'A', water: 'distilled' },
+    { type: 'set_electrode', target: 'A', electrode: 'bdd' },
+    { type: 'toggle_power', on: true },
+    { type: 'tick', dt: 0.05 },
+  ], 'sandbox');
+  assert.equal(sRim.safety.arcs, 1);
+  assert.equal(sRim.power.isOn, false);
+
+  // Strict monotonic guided step progression + mandatory 1 µF multimeter step in all 2-vessel lessons!
+  for (const pid of [
+    'classic_9v_bag',
+    'new_9v_dual',
+    'classic_zapper_glass',
+    'hypercharge_zapper',
+    'bdd_formate',
+    'super_zapper',
+  ] as ProtocolId[]) {
+    let st = engine.setup({}, { protocol: pid });
+    let lastStep = 0;
+    let sawMeasureStep = false;
+    for (let guard = 0; guard < 120; guard++) {
+      const v = engine.viewFor(st);
+      const step = engine.getGuidedStep(v);
+      assert.ok(
+        step.stepNum >= lastStep,
+        `Step jumped backwards in ${pid}: ${lastStep} -> ${step.stepNum} (${step.title})`
+      );
+      lastStep = step.stepNum;
+      if (step.assistAction?.type === 'measure_charge_cup') sawMeasureStep = true;
+      if (step.complete) {
+        st = engine.applyAction(st, 'player', { type: 'finish_session' });
+        break;
+      }
+      if (step.assistAction) {
+        st = engine.applyAction(st, 'player', step.assistAction);
+      } else if (step.shelfHighlight) {
+        const [cat, val] = step.shelfHighlight.split(':');
+        if (cat === 'power') st = engine.applyAction(st, 'player', { type: 'set_power', power: val as any });
+        else if (cat === 'vesselA') st = engine.applyAction(st, 'player', { type: 'set_vessel', target: 'A', vessel: val as any });
+        else if (cat === 'vesselB') st = engine.applyAction(st, 'player', { type: 'set_vessel', target: 'B', vessel: val as any });
+        else if (cat === 'prep' && val === 'foilA') st = engine.applyAction(st, 'player', { type: 'toggle_foil', target: 'A' });
+        else if (cat === 'prep' && val === 'foilB') st = engine.applyAction(st, 'player', { type: 'toggle_foil', target: 'B' });
+        else if (cat === 'prep' && val === 'sleeveA') st = engine.applyAction(st, 'player', { type: 'toggle_insulation', target: 'A' });
+        else if (cat === 'prep' && val === 'sleeveB') st = engine.applyAction(st, 'player', { type: 'toggle_insulation', target: 'B' });
+        else if (cat === 'waterA') st = engine.applyAction(st, 'player', { type: 'fill_water', target: 'A', water: val as any });
+        else if (cat === 'waterB') st = engine.applyAction(st, 'player', { type: 'fill_water', target: 'B', water: val as any });
+        else if (cat === 'elecA') st = engine.applyAction(st, 'player', { type: 'set_electrode', target: 'A', electrode: val as any });
+        else if (cat === 'elecB') st = engine.applyAction(st, 'player', { type: 'set_electrode', target: 'B', electrode: val as any });
+      } else if (step.guideWire) {
+        st = engine.applyAction(st, 'player', {
+          type: 'connect_wire',
+          from: step.guideWire.from,
+          to: step.guideWire.to,
+          color: step.guideWire.color,
+        });
+      } else {
+        st = engine.applyAction(st, 'player', { type: 'set_time_scale', scale: 60 });
+        if (!st.power.isOn) st = engine.applyAction(st, 'player', { type: 'toggle_power', on: true });
+      }
+      // Advance physics ticks whenever power is ON
+      if (st.power.isOn) {
+        for (let t = 0; t < 35; t++) st = engine.applyAction(st, 'player', { type: 'tick', dt: 0.1 });
+      }
+    }
+    assert.equal(st.phase, 'win', `Guided coach playthrough failed to win ${pid}`);
+    if (st.mode === 'hypercharge') {
+      assert.equal(sawMeasureStep, true, `2-vessel lesson ${pid} missed the 1 µF Multimeter step!`);
+    }
+  }
+
+  console.log('[PASS] All 12 failure & hazard invariants + 5 audit fixes + monotonic 6-lesson guided coach verified!');
+}
+
+console.log('ALL PHASE 1 TESTS PASSED.');

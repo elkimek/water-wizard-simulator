@@ -1,0 +1,9 @@
+{
+  "id": "water-wizard-simulator",
+  "name": "Water Wizard Simulator",
+  "version": "3.0.0",
+  "style": "2.5d-studio",
+  "description": "Photorealistic browser-based electrostatic water charging simulator & educational trainer faithful to wizard.talk (6 guided lessons + empty-bench Free Workbench Sandbox).",
+  "entry": "index.html",
+  "core": "src/core/engine.ts"
+}

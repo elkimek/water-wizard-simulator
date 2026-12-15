@@ -1,0 +1,28 @@
+{
+  "name": "water-wizard-simulator",
+  "version": "3.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Photorealistic browser-based Water Wizard electrostatic laboratory simulator faithful to wizard.talk.",
+  "homepage": "https://water-wizard-simulator.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/elkimek/water-wizard-simulator.git"
+  },
+  "scripts": {
+    "dev": "vite",
+    "start": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types tests/core.test.ts",
+    "verify": "node --experimental-strip-types tests/core.test.ts"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^8.4.0"
+  }
+}

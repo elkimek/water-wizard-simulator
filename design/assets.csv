@@ -1,0 +1,16 @@
+asset_id,type,priority,source,license,cost,notes
+bench_bg.webp,backdrop,P0-focal,Generated studio illustration,Original,0,1376x768 empty dark walnut & anti-static slate wizard workbench
+battery_9v.webp,sprite,P0-focal,Generated studio sprite (chroma-keyed alpha),Original,0,Matte black & copper 9V battery with hex (-) and round (+) terminals
+zapper.webp,sprite,P0-focal,Generated studio sprite (chroma-keyed alpha),Original,0,Repurposed open-housing mosquito zapper with red HV capacitor & 2xAA
+super_zapper.webp,sprite,P0-focal,Generated studio sprite (chroma-keyed alpha),Original,0,12-20kV obsidian & brass Cockcroft-Walton Super-Zapper with cyan plasma coil
+beaker_glass.webp,sprite,P0-focal,Generated studio sprite (chroma-keyed alpha),Original,0,Thin borosilicate laboratory beaker with graduation marks & water
+plastic_bag.webp,sprite,P0-focal,Generated studio sprite (chroma-keyed alpha),Original,0,Food-safe standing zip-top pouch filled with shimmering water
+foil_wrap.webp,sprite,P0-focal,Generated studio sprite (chroma-keyed alpha),Original,0,Crinkled metallic aluminum foil outer capacitor plate with folded tab
+electrode_platinum.webp,sprite,P0-focal,Generated studio sprite (chroma-keyed alpha),Original,0,99.95% pure platinum wire held in brass micro-clamp
+electrode_bdd.webp,sprite,P0-focal,Generated studio sprite (chroma-keyed alpha),Original,0,Iridescent dark crystalline Boron-Doped Diamond Si-substrate wafer
+electrode_spoon.webp,sprite,P1-instanced,Generated studio sprite (chroma-keyed alpha),Original,0,Gleaming stainless steel spoon beginner electrode
+multimeter.webp,sprite,P0-focal,Generated studio sprite (chroma-keyed alpha),Original,0,Yellow & charcoal digital multimeter with 1uF film capacitor clipped to jacks
+earth_plant.webp,sprite,P0-focal,Generated studio sprite (chroma-keyed alpha),Original,0,Terracotta pot with lush leafy plant & copper grounding rod
+vinolok_bottle.webp,sprite,P0-focal,Generated studio sprite (chroma-keyed alpha),Original,0,350ml borosilicate apothecary bottle sealed with crystal Vinolok glass cork
+hdpe_cw_bottle.webp,sprite,P0-focal,Generated studio sprite (chroma-keyed alpha),Original,0,Heavy white HDPE reagent bottle with red hazard band & Teflon-taped cap
+procedural-audio,audio-webaudio,P1-instanced,src/audio.js,Original,0,Evolving Dorian/Lydian ambient studio music + tactile lab SFX

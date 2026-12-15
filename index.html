@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Water Wizard Simulator — Photorealistic Electrostatic Studio</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
+</head>
+<body>
+  <canvas id="arena" aria-label="Photorealistic Water Wizard electrostatic workbench"></canvas>
+  <div id="drag-ghost" hidden></div>
+  <div id="tooltip" hidden></div>
+
+  <!-- Single-Row Top Telemetry Bar -->
+  <header id="topbar">
+    <div class="brand-cluster">
+      <div class="brand-orb">⚡</div>
+      <div class="brand-text"><h1>Water Wizard Studio</h1></div>
+      <select id="protocol-select" aria-label="Choose training protocol">
+        <option value="classic_9v_bag">Lesson 1: 9V Bag (1-Vessel Lift)</option>
+        <option value="new_9v_dual">Lesson 2: 9V Dual-Vessel Starter</option>
+        <option value="classic_zapper_glass">Lesson 3: Zapper 1.5kV (1-Vessel)</option>
+        <option value="hypercharge_zapper">Lesson 4: Zapper 1.5kV (2-Vessel)</option>
+        <option value="bdd_formate">Lesson 5: CO₂ + BDD (HCOO⁻)</option>
+        <option value="super_zapper">Lesson 6: Super-Zapper 20kV Master</option>
+        <option value="sandbox">★ Free Workbench Sandbox</option>
+      </select>
+    </div>
+
+    <div class="telemetry-strip">
+      <div class="metric"><span class="m-label">POWER</span><span class="m-val gold" id="m-volts">0 V</span></div>
+      <div class="metric"><span class="m-label">BLESSED (−)</span><span class="m-val cyan" id="m-bw">0.0 nC/L</span></div>
+      <div class="metric" id="m-cw-wrap" hidden><span class="m-label">CURSED (+)</span><span class="m-val red" id="m-cw">+0.0 µC/L</span></div>
+      <div class="metric"><span class="m-label">IONS</span><span class="m-val" id="m-species">Neutral</span></div>
+      <div class="metric"><span class="m-label">PURITY</span><span class="m-val" id="m-purity">100%</span></div>
+      <div class="metric"><span class="m-label">SAFETY</span><span class="m-val green" id="m-vitality">100%</span></div>
+    </div>
+
+    <div class="quick-actions">
+      <button id="btn-shoppe" class="pill-btn shoppe-pill" title="Official Water Wizard Shoppe Basket (Supports Ngolo directly!)">🛒 Basket</button>
+      <button id="btn-undo" class="pill-btn" title="Undo Last Action (Ctrl+Z)" disabled>↩ Undo</button>
+      <button id="btn-graph" class="pill-btn active-cyan" title="Live Charging Curve & 1 µF Oscilloscope">📈 Graph</button>
+      <button id="btn-music" class="pill-btn active-cyan" title="Cycle Real Studio Soundtracks: Handpan Nature → Live Hang Solo → Crystal Sound Bath → Off">🥁 Handpan</button>
+      <button id="btn-sfx" class="pill-btn active-cyan" title="Sound Effects (M)">🔊</button>
+      <button id="btn-labels" class="pill-btn active-cyan" title="Toggle Bench Labels">🏷</button>
+      <button id="btn-gloves" class="pill-btn" title="Dry Class-0 Electrical Gloves">🧤 Gloves</button>
+      <button id="btn-humidity" class="pill-btn active-cyan" title="Dry vs Humid Air">💧 Dry</button>
+      <button id="btn-grimoire" class="pill-btn gold-btn" title="Open wizard.talk Lab Guide">📖 Guide</button>
+      <button id="btn-zoom" class="pill-btn" title="Cycle Workbench Zoom (or Scroll Wheel)">🔍</button>
+      <button id="btn-reset" class="icon-btn" title="Reset Bench">↺</button>
+    </div>
+  </header>
+
+  <!-- Compact Guided Coach / Sandbox Diagnostics Card -->
+  <aside id="step-card">
+    <div class="step-top">
+      <span class="step-badge" id="step-badge">STEP 1 OF 11</span>
+      <div class="step-tools">
+        <button id="btn-collapse-step" class="mini-btn" title="Minimize">–</button>
+      </div>
+    </div>
+    <div class="step-progress"><div id="step-progress-fill"></div></div>
+    <div id="step-body">
+      <h2 id="step-title">Place the 9V Battery on the workbench</h2>
+      <p id="step-instruction" class="step-inst"></p>
+      <div class="step-why"><strong>Why?</strong> <span id="step-why-text"></span></div>
+      <div id="sandbox-mode-row" class="btn-row" style="margin-bottom:7px" hidden>
+        <button class="ctrl-btn gold-cta" id="btn-preset-20kv" title="Load 20kV Super-Zapper + 2× 600mL CO₂ BDD Setup">⚡ 20kV 2×600mL</button>
+        <button class="ctrl-btn accent-btn" id="btn-save-sandbox" title="Save current sandbox bench">💾 Save</button>
+        <button class="ctrl-btn" id="btn-load-sandbox" title="Load saved sandbox bench">📂 Load</button>
+        <button class="ctrl-btn danger-btn" data-act="reset">🧹 Clear</button>
+      </div>
+      <button id="btn-step-diode" class="assist-btn" style="margin-bottom:5px;border-color:rgba(0,209,255,0.65);color:#7dd3fc" hidden>🔍 Inspect Zapper PCB Diode</button>
+      <button id="btn-step-assist" class="assist-btn">✨ Show / Do This Step For Me</button>
+      <div id="live-toast" class="live-toast" hidden></div>
+    </div>
+  </aside>
+
+  <!-- Live Charging Curve & 1 µF Oscilloscope Panel (shown by default, toggleable via 📈 Graph) -->
+  <aside id="graph-panel">
+    <div class="graph-head">
+      <span>📈 Live Charge &amp; 1 µF Curve</span>
+      <button id="btn-close-graph" class="mini-btn" title="Hide Graph">✕</button>
+    </div>
+    <canvas id="graph-canvas" width="256" height="102"></canvas>
+    <div class="graph-stats" id="graph-stats">BW: 0.0 nC/L · CW: 0.0 nC/L · 1µF: 0.0 mV</div>
+  </aside>
+
+  <!-- Contextual Selection Bar (floats cleanly above Supply Shelf) -->
+  <div id="selection-bar" hidden></div>
+
+  <!-- Bottom Supply Shelf & Action Dock -->
+  <section id="shelf-dock">
+    <nav class="shelf-tabs">
+      <button class="shelf-tab active" data-tab="build">🧰 Supply Shelf (Drag or Click)</button>
+      <button class="shelf-tab" data-tab="operate">⚡ Wire &amp; Charge</button>
+      <button class="shelf-tab" data-tab="tests">🔬 Test &amp; Polarity</button>
+      <button class="shelf-tab" data-tab="preserve">🍾 Bottle, Use &amp; Bury CW</button>
+      <div class="tab-spacer"></div>
+      <div class="dock-quick-ops">
+        <button id="btn-quick-fast" class="op-btn" title="Toggle 60× Fast Charging" hidden>⏩ 60× Fast</button>
+        <button id="btn-quick-dip" class="op-btn">⬆ Elec A</button>
+        <button id="btn-quick-dip-b" class="op-btn" hidden>⬆ Elec B</button>
+        <button id="btn-quick-lift" class="op-btn gold-op">⬆ Lift Vessel</button>
+        <button id="quick-power-btn" class="power-cta">⚡ Turn Power ON</button>
+      </div>
+    </nav>
+
+    <!-- TAB 1: Hardware Supply Shelf -->
+    <div class="shelf-pane active" data-pane="build">
+      <div class="shelf-row">
+        <div class="shelf-group">
+          <div class="sg-title">1. Power</div>
+          <div class="cards-row">
+            <div class="item-card" data-shelf="power:battery_9v"><img class="ic-thumb" src="./sprites/battery_9v.webp" alt="9V"><span class="ic-name">9V Battery</span><span class="ic-sub">9–72V Safe</span></div>
+            <div class="item-card" data-shelf="power:zapper"><button class="card-shop-btn" data-shoppe-add="zapper" title="Add real Zapper ($19) to Ngolo's Shoppe Basket">🛒</button><img class="ic-thumb" src="./sprites/zapper.webp" alt="Zapper"><span class="ic-name">Zapper</span><span class="ic-sub">1,500 V · $19</span></div>
+            <div class="item-card" data-shelf="power:super_zapper"><button class="card-shop-btn" data-shoppe-add="super_zapper" title="Add real Super-Zapper ($59) to Ngolo's Shoppe Basket">🛒</button><img class="ic-thumb" src="./sprites/super_zapper.webp" alt="Super-Zapper"><span class="ic-name">Super-Zapper</span><span class="ic-sub">12–20kV · $59</span></div>
+          </div>
+        </div>
+
+        <div class="shelf-group">
+          <div class="sg-title">2. Vessels &amp; Foil</div>
+          <div class="cards-row">
+            <div class="item-card" data-shelf="vessel:plastic_bag"><img class="ic-thumb" src="./sprites/plastic_bag.webp" alt="Bag"><span class="ic-name">Plastic Bag</span><span class="ic-sub">30 µm · 9V</span></div>
+            <div class="item-card" data-shelf="vessel:thin_beaker"><img class="ic-thumb" src="./sprites/beaker_glass.webp" alt="Beaker"><span class="ic-name">Thin Beaker</span><span class="ic-sub">1 mm Glass</span></div>
+            <div class="item-card" data-shelf="vessel:thick_glass"><img class="ic-thumb" src="./sprites/beaker_glass.webp" alt="Thick"><span class="ic-name">Thick Glass</span><span class="ic-sub">3 mm Glass</span></div>
+            <div class="item-card" data-shelf="prep:foil"><img class="ic-thumb" src="./sprites/foil_wrap.webp" alt="Foil"><span class="ic-name">Alu Foil</span><span class="ic-sub">Snug Wrap</span></div>
+            <div class="item-card" data-shelf="prep:sleeve"><span class="ic-emoji">🎞</span><span class="ic-name">Plastic Wrap</span><span class="ic-sub">Insulate</span></div>
+          </div>
+        </div>
+
+        <div class="shelf-group">
+          <div class="sg-title">3. Water</div>
+          <div class="cards-row">
+            <div class="item-card" data-shelf="water:distilled"><span class="ic-emoji">💧</span><span class="ic-name">Distilled</span><span class="ic-sub">Pure OH⁻</span></div>
+            <div class="item-card" data-shelf="water:co2_distilled"><span class="ic-emoji">🫧</span><span class="ic-name">CO₂ Water</span><span class="ic-sub">For HCOO⁻</span></div>
+            <div class="item-card" data-shelf="water:tap"><span class="ic-emoji">🚰</span><span class="ic-name">Tap Water</span><span class="ic-sub">For CW (+)</span></div>
+          </div>
+        </div>
+
+        <div class="shelf-group">
+          <div class="sg-title">4. Electrodes</div>
+          <div class="cards-row">
+            <div class="item-card" data-shelf="elec:spoon"><img class="ic-thumb" src="./sprites/electrode_spoon.webp" alt="Spoon"><span class="ic-name">Spoon</span><span class="ic-sub">Starter</span></div>
+            <div class="item-card" data-shelf="elec:copper"><img class="ic-thumb" src="./sprites/electrode_copper.webp" alt="Copper"><span class="ic-name">Copper</span><span class="ic-sub">Good CW</span></div>
+            <div class="item-card" data-shelf="elec:platinum"><button class="card-shop-btn" data-shoppe-add="platinum" title="Add real 99.95% Platinum Electrode ($19) to Shoppe Basket">🛒</button><img class="ic-thumb" src="./sprites/electrode_platinum.webp" alt="Platinum"><span class="ic-name">Platinum</span><span class="ic-sub">99.95% · $19</span></div>
+            <div class="item-card" data-shelf="elec:bdd"><button class="card-shop-btn" data-shoppe-add="bdd" title="Add real Boron-Doped Diamond Wafer ($77) to Shoppe Basket">🛒</button><img class="ic-thumb" src="./sprites/electrode_bdd.webp" alt="BDD"><span class="ic-name">Boron Diamond</span><span class="ic-sub">HCOO⁻ · $77</span></div>
+          </div>
+        </div>
+
+        <div class="shelf-group">
+          <div class="sg-title">5. Lab Tools</div>
+          <div class="cards-row">
+            <div class="item-card" data-shelf="tool:meter"><img class="ic-thumb" src="./sprites/multimeter.webp" alt="1uF Meter"><span class="ic-name">1µF Meter</span><span class="ic-sub">1mV = 1nC</span></div>
+            <div class="item-card" data-shelf="tool:ground"><img class="ic-thumb" src="./sprites/earth_plant.webp" alt="Earth Plant"><span class="ic-name">Earth Plant</span><span class="ic-sub">⏚ Ground</span></div>
+            <div class="item-card" data-shelf="tool:preserve"><button class="card-shop-btn" data-shoppe-add="bw_bottle" title="Add real 350mL Blessed Water ($39 + Free CW) to Shoppe Basket">🛒</button><img class="ic-thumb" src="./sprites/vinolok_bottle.webp" alt="Bottles"><span class="ic-name">Bottling Tray</span><span class="ic-sub">Vinolok · $39</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: Wire & Charge -->
+    <div class="shelf-pane" data-pane="operate">
+      <div class="op-strip">
+        <div class="op-box">
+          <div class="sg-title">Alligator Clips (Black − · Red + · Green ⏚ Earth)</div>
+          <div class="btn-row">
+            <button class="ctrl-btn accent-btn" data-act="auto_wire_recommended">⚡ Auto-Clip Recommended</button>
+            <button class="ctrl-btn danger-btn" data-act="clear_wires">Remove Wires</button>
+            <button class="ctrl-btn" id="btn-spacing" data-act="toggle_lead_spacing">Cable Spacing: Wide</button>
+            <button class="ctrl-btn" id="btn-blocking-diode" data-act="toggle_blocking_diode">+ 1N4148 Blocking Diode</button>
+            <button class="ctrl-btn gold-cta" data-shoppe-add="cables" title="Add real 10-Pack Alligator Cables ($7) to Ngolo's Shoppe Basket">🛒 Buy Cables ($7)</button>
+          </div>
+          <div id="active-wires-list" class="wire-chips"></div>
+        </div>
+
+        <div class="op-box">
+          <div class="sg-title">Charging &amp; Golden-Rule Harvest (Withdraw Electrodes BEFORE Power OFF!)</div>
+          <div class="btn-row">
+            <button class="ctrl-btn" id="btn-dip-a" data-act="toggle_dip_electrode" data-target="A">Withdraw Elec A</button>
+            <button class="ctrl-btn" id="btn-dip-b" data-act="toggle_dip_electrode" data-target="B" hidden>Withdraw Elec B</button>
+            <button class="ctrl-btn gold-cta" id="btn-lift" data-act="lift_vessel">⬆ Lift Vessel Off Foil</button>
+            <button class="ctrl-btn" id="btn-lower" data-act="lower_vessel">⬇ Lower Onto Foil</button>
+            <button class="ctrl-btn" id="btn-ground" data-act="ground_foil">⏚ Ground Foil</button>
+            <button class="ctrl-btn" data-act="set_time_scale" data-scale="1">1×</button>
+            <button class="ctrl-btn" data-act="set_time_scale" data-scale="10">10×</button>
+            <button class="ctrl-btn" data-act="set_time_scale" data-scale="60">60× Fast</button>
+          </div>
+          <div id="power-extra-row" class="btn-row" style="margin-top:5px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: Test & Polarity -->
+    <div class="shelf-pane" data-pane="tests">
+      <div class="op-strip">
+        <div class="op-box">
+          <div class="sg-title">HV Polarity Verification (PCB Diode Stripe &amp; Candle Flame)</div>
+          <div class="btn-row">
+            <button class="ctrl-btn gold-cta" id="btn-open-diode-tab">🔍 Inspect Zapper PCB Diode</button>
+            <button class="ctrl-btn" data-act="run_flame_test" data-target="pwr_neg">🕯 Flame Test (−) Lead</button>
+            <button class="ctrl-btn" data-act="run_flame_test" data-target="pwr_pos">🕯 Flame Test (+) Lead</button>
+          </div>
+          <div class="test-out" id="out-flame">Diode silver stripe = (+) Cursed. Flame leans TOWARD (−) negative and AWAY from (+) positive.</div>
+        </div>
+        <div class="op-box">
+          <div class="sg-title">Measure Coulombs (1 µF Cap · Q=C·V) &amp; Verify Charged Water</div>
+          <div class="btn-row">
+            <button class="ctrl-btn gold-cta" data-act="measure_charge_cup" data-target="A">📟 1µF Meter: Vessel A</button>
+            <button class="ctrl-btn danger-btn" id="btn-measure-b" data-act="measure_charge_cup" data-target="B">📟 1µF Meter: Vessel B</button>
+            <button class="ctrl-btn accent-btn" data-act="run_oj_test">🍊 Orange Juice</button>
+            <button class="ctrl-btn" data-act="run_spin_test">🌀 Spinjitzu</button>
+            <button class="ctrl-btn" data-act="run_cabbage_test">🥬 Cabbage pH</button>
+            <button class="ctrl-btn" data-act="run_refraction_test">🔦 45° Laser</button>
+          </div>
+          <div class="test-out" id="out-water-test">1 µF Cap Meter (<a class="ref-link" href="https://wizard.talk/d/74-how-to-measure-charge" target="_blank" rel="noopener noreferrer">#74 ↗</a> / <a class="ref-link" href="https://wizard.talk/d/547-i-did-the-capacitor-in-series-with-ground-thing-how-to-interpret-it" target="_blank" rel="noopener noreferrer">#547 ↗</a>): 1 mV = 1 nC (1 V = 1 µC). Positive +mV/+V confirms NEGATIVE (−) Blessed Water; negative −mV warns POSITIVE (+) Cursed Water!</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: Bottle, Use & Bury -->
+    <div class="shelf-pane" data-pane="preserve">
+      <div class="op-strip">
+        <div class="op-box">
+          <div class="sg-title">Preserve &amp; Use Blessed Water (−) (Topical / Mist / Bath preferred over heavy drinking)</div>
+          <div class="btn-row">
+            <button class="ctrl-btn accent-btn" data-act="bottle_bw">1. Pour 350mL Glass</button>
+            <button class="ctrl-btn gold-cta" data-act="seal_vinolok">2. Seal Vinolok Cork</button>
+            <button class="ctrl-btn" data-act="fill_dropper">3a. 30mL Blue Dropper</button>
+            <button class="ctrl-btn" data-act="fill_spray">3b. 30mL Mist Spray</button>
+            <button class="ctrl-btn gold-cta" data-shoppe-open="preserve" title="Order real Dropper ($5), Spray ($7), or 350mL Charged Water ($39) from Ngolo's Shoppe">🛒 Buy Real Bottles</button>
+            <button class="ctrl-btn finish-cta" id="btn-finish-1v" data-act="finish_session" hidden>✨ Finish &amp; Grade</button>
+          </div>
+          <div class="test-out" id="out-bw-pres">Vinolok glass cork locks out positive air ions for 6+ months shelf life (<a class="ref-link" href="https://wizard.talk/d/21-storage" target="_blank" rel="noopener noreferrer">#21 ↗</a>).</div>
+        </div>
+        <div class="op-box" id="cw-burial-box">
+          <div class="sg-title">Contain &amp; Bury Cursed Water (+) Below Frost Line (Gloves ON first!)</div>
+          <div class="btn-row">
+            <button class="ctrl-btn danger-btn" data-act="bottle_cw">1. Pour HDPE Bottle</button>
+            <button class="ctrl-btn" data-act="add_silicone_oil">2. Float Silicone Oil</button>
+            <button class="ctrl-btn" data-act="seal_cw_teflon">3. Teflon Tape</button>
+            <button class="ctrl-btn gold-cta" data-act="bury_cw">4. Bury Underground</button>
+            <button class="ctrl-btn finish-cta" data-act="finish_session">✨ Finish &amp; Grade</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Zapper PCB Diode Polarity Inspector Modal (#47 Post #3) -->
+  <div id="diode-modal" class="modal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🔍 Zapper PCB Diode Polarity Check (<a class="ref-link" href="https://wizard.talk/d/47-lesson-2-making-the-fountain-of-youth" target="_blank" rel="noopener noreferrer">Thread #47 ↗</a>)</h2>
+        <button id="btn-close-diode" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="color:#cbd5e1;margin-bottom:8px;line-height:1.4;font-size:12.5px">
+          Never trust unmarked wire colors on a repurposed mosquito zapper! Inspect the black rectifier diode (<strong>D1</strong>) next to the red <code>223J 2000V</code> capacitor: look at the <strong>bright silver stripe ("line")</strong> on the right end of the diode. Which polarity is connected to the <strong>silver-striped side</strong>?
+        </p>
+        <img src="./sprites/zapper_pcb_diode.webp" alt="Opened mosquito zapper PCB showing red capacitor and striped diode" style="width:100%;max-height:290px;object-fit:contain;background:#d2d6d8;border-radius:10px;border:1px solid rgba(0,209,255,0.35);margin-bottom:10px;display:block">
+        <div class="btn-row" style="justify-content:center;gap:10px">
+          <button class="ctrl-btn danger-btn" data-act="verify_diode_polarity" data-side="stripe" data-polarity="pos">
+            ✓ Silver Stripe Side = POSITIVE (+) Cursed / BAD (Label Leads!)
+          </button>
+          <button class="ctrl-btn" data-act="verify_diode_polarity" data-side="stripe" data-polarity="neg">
+            Silver Stripe Side = NEGATIVE (−) Blessed
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Plain-English Guide Modal -->
+  <div id="grimoire-modal" class="modal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>📖 Authentic wizard.talk Lab Manual</h2>
+        <button id="btn-close-grimoire" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="grim-grid">
+          <div class="grim-card">
+            <h3>Universal Golden Rule &amp; HV Safety (<a class="ref-link" href="https://wizard.talk/d/562-what-to-expect-from-new-method" target="_blank" rel="noopener noreferrer">#562 ↗</a> · <a class="ref-link pdf-ref" href="https://wizard.talk/rabbithole.pdf" target="_blank" rel="noopener noreferrer">📄 rabbithole.pdf ↗</a>)</h3>
+            <ul>
+              <li><strong>Always withdraw electrodes BEFORE turning off power</strong> in EVERY setup — real zappers have a <strong>2 MΩ bleeder resistor</strong> that backwashes both vessels unless blocked by chained <code>1N4148</code> diodes (<a class="ref-link" href="https://wizard.talk/d/562-what-to-expect-from-new-method" target="_blank" rel="noopener noreferrer">#562 ↗</a>).</li>
+              <li><strong>HV Rule #1: Keep one hand behind your back</strong> so current can never cross your chest; use dry Class-0 gloves or dry insulated handles (<a class="ref-link" href="https://wizard.talk/d/727-electrical-gloves-for-the-new-supercharged-bottles" target="_blank" rel="noopener noreferrer">#727 ↗</a>).</li>
+              <li><strong>Bag-Fold Insulation:</strong> Put beaker inside a dry bag → wrap foil on outside (~65–80% with crinkled tab) → fold bag top downward over foil &amp; tape snugly (<a class="ref-link" href="https://wizard.talk/d/560-new-method-setup-check" target="_blank" rel="noopener noreferrer">#560 ↗</a>).</li>
+            </ul>
+          </div>
+          <div class="grim-card">
+            <h3>Authentic Usage &amp; Measurement (<a class="ref-link pdf-ref" href="https://wizard.talk/rabbithole.pdf" target="_blank" rel="noopener noreferrer">📄 rabbithole.pdf ↗</a> · <a class="ref-link" href="https://wizard.talk/d/74-how-to-measure-charge" target="_blank" rel="noopener noreferrer">#74 ↗</a> · <a class="ref-link" href="https://wizard.talk/d/756-extended-hypercharging-bw-loses-viscosity-while-cw-gains-it" target="_blank" rel="noopener noreferrer">#756 ↗</a>)</h3>
+            <ul>
+              <li><strong>Four Usage Principles:</strong> 1) Spread over time, 2) Spread over whole body, 3) Keep warm, 4) Take comfy naps. Topical / spray / warm bath is preferred over heavy drinking.</li>
+              <li><strong>1 µF Film Cap + Multimeter (<a class="ref-link" href="https://wizard.talk/d/74-how-to-measure-charge" target="_blank" rel="noopener noreferrer">#74 ↗</a> / <a class="ref-link" href="https://wizard.talk/d/547-i-did-the-capacitor-in-series-with-ground-thing-how-to-interpret-it" target="_blank" rel="noopener noreferrer">#547 ↗</a>):</strong> <code>1 mV = 1 nC</code>, <code>1 V = 1 µC</code>. Positive <code>+mV</code> on foil discharge confirms <strong>Negative (−) Blessed Water</strong>.</li>
+              <li><strong>Fresh CW &amp; Disposal (<a class="ref-link" href="https://wizard.talk/d/707-hypercharger-setup-reusing-cw-for-consecutive-charges" target="_blank" rel="noopener noreferrer">#707 ↗</a> · <a class="ref-link" href="https://wizard.talk/d/486-disposing-cursed-water" target="_blank" rel="noopener noreferrer">#486 ↗</a> · <a class="ref-link" href="https://wizard.talk/d/664-storage-and-disposal-reagent-bottles-and-pvc-capsules" target="_blank" rel="noopener noreferrer">#664 ↗</a>):</strong> Use fresh tap water in Vessel B per batch; avoid 24–30h extreme overcharging (<a class="ref-link" href="https://wizard.talk/d/756-extended-hypercharging-bw-loses-viscosity-while-cw-gains-it" target="_blank" rel="noopener noreferrer">#756 ↗</a>); bury sealed CW below frost line.</li>
+            </ul>
+          </div>
+          <div class="grim-card" style="grid-column: 1 / -1">
+            <h3>Workbench Controls &amp; Shortcuts</h3>
+            <ul>
+              <li><strong>Place &amp; Arrange:</strong> Click or drag any item from the Supply Shelf onto the mat; drag bench items anytime to rearrange; scroll mouse wheel (or click <code>🔍</code>) to zoom.</li>
+              <li><strong>Clip &amp; Unclip Wires:</strong> Drag (or click → click) between glowing pins; hover any wire and click its red <code>×</code> (or open <strong>⚡ Wire &amp; Charge</strong>) to unclip.</li>
+              <li><strong>Edit Any Item:</strong> Click Vessel A, Vessel B, or Power on the mat to open its floating Edit Bar (<code>250/350/600 mL</code>, Foil Height slider, Remove/Swap Electrodes, Empty Water).</li>
+              <li><strong>Shortcuts:</strong> <code>Space</code> = Power ON/OFF · <code>Ctrl+Z</code> = Undo · <code>M</code> = Mute SFX · <code>Esc</code> = Close modals/selection · Click <code>🥁 Handpan</code> to switch real acoustic tracks!</li>
+              <li><strong>Acoustic Music Credits (CC):</strong> <a class="ref-link" href="https://archive.org/details/jamendo-548707" target="_blank" rel="noopener noreferrer">Siarhei Korbut ↗</a> (Handpan Nature, CC BY-NC-ND) · <a class="ref-link" href="https://archive.org/details/Handpans_and_the_Hang-12215" target="_blank" rel="noopener noreferrer">Aaron Ximm ↗</a> (Hang Solo, CC BY-NC-SA) · <a class="ref-link" href="https://archive.org/details/g-studio-7-6-26" target="_blank" rel="noopener noreferrer">Gordon Rosenberg ↗</a> (Studio Sound Bath, CC BY 4.0).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Grade Report Modal -->
+  <div id="report-modal" class="modal" hidden>
+    <div class="modal-card report-card">
+      <div class="modal-head">
+        <h2 id="report-title">✨ Lesson Mastered!</h2>
+        <button id="btn-close-report" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body" id="report-body"></div>
+      <div class="modal-foot">
+        <button id="btn-report-shoppe" class="ctrl-btn gold-cta">🛒 Get This Real Setup (Shoppe)</button>
+        <button id="btn-report-stay" class="ctrl-btn">Keep Practicing</button>
+        <button id="btn-report-next" class="ctrl-btn finish-cta">Next Lesson →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Official Water Wizard Shoppe Basket Modal (Direct checkout to Ngolo's wizard.talk/p/4-shoppe) -->
+  <div id="shoppe-modal" class="modal" hidden>
+    <div class="modal-card shoppe-card">
+      <div class="modal-head">
+        <h2>🛒 Official Water Wizard Shoppe — Support Ngolo</h2>
+        <button id="btn-close-shoppe" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="shoppe-banner">
+          <div>
+            <strong>Build the real setup at home &amp; support Ngolo (inventor of wizard.talk)!</strong><br>
+            <span>100% direct checkout to Ngolo's official Shopify store — this simulator takes zero cut.</span>
+          </div>
+          <div class="btn-row">
+            <button id="btn-shoppe-load-bench" class="ctrl-btn gold-cta">⚡ Add Current Bench Gear</button>
+            <button id="btn-shoppe-clear" class="ctrl-btn danger-btn">Clear</button>
+          </div>
+        </div>
+        <div id="shoppe-items-list" class="shoppe-list"></div>
+      </div>
+      <div class="modal-foot shoppe-foot">
+        <span id="shoppe-total" class="shoppe-total">Basket is empty</span>
+        <div class="btn-row">
+          <a class="ctrl-btn" href="https://wizard.talk/p/4-shoppe" target="_blank" rel="noopener noreferrer">🌐 Visit wizard.talk/p/4-shoppe</a>
+          <a id="btn-shoppe-checkout" class="ctrl-btn finish-cta disabled" href="https://wizard.talk/p/4-shoppe" target="_blank" rel="noopener noreferrer">Add items above to checkout</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
