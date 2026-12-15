@@ -329,6 +329,41 @@ html, body {
 .hint-line strong { color: #e2ecf8; }
 .cam-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 
+/* Subtle Creator & GitHub Credit Pill (bottom-right above dock, zero overlap) */
+#credit-pill {
+  position: fixed;
+  right: 12px;
+  bottom: 146px;
+  z-index: 19;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(8, 14, 28, 0.78);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  transition: border-color 0.15s, background 0.15s;
+}
+#credit-pill:hover {
+  border-color: rgba(0, 209, 255, 0.55);
+  background: rgba(10, 18, 34, 0.94);
+}
+#credit-pill a {
+  color: #bae6fd;
+  text-decoration: none;
+  font-weight: 700;
+}
+#credit-pill a:hover {
+  color: var(--gold);
+  text-decoration: underline;
+}
+.credit-sep { opacity: 0.45; }
+
 /* Contextual Selected-Object Bar */
 #selection-bar {
   position: fixed;

@@ -124,7 +124,8 @@ Open **`http://localhost:4173`**.
 
 ## Credits & Attribution
 
-- **Methodology, Research & Original Hardware**: Created in tribute to **Ngolo** and the [wizard.talk](https://wizard.talk/) community ([rabbithole.pdf](https://wizard.talk/rabbithole.pdf), [Official Shoppe](https://wizard.talk/p/4-shoppe)).
+- **Simulator Author**: Built by **Elkim** ([@ElkimXOC on X](https://x.com/ElkimXOC) · [GitHub](https://github.com/elkimek)).
+- **Methodology, Research & Original Hardware**: Created in tribute to **Ngolo** ([@NgoloTesla](https://x.com/NgoloTesla)) and the [wizard.talk](https://wizard.talk/) community ([rabbithole.pdf](https://wizard.talk/rabbithole.pdf), [Official Shoppe](https://wizard.talk/p/4-shoppe)).
 - **Acoustic Background Recordings (Creative Commons)** — The three `.mp3` files in `public/audio/` are used under their respective Creative Commons licenses (separate from the MIT code license):
   - *Calm Handpan Nature* by [Siarhei Korbut](https://archive.org/details/jamendo-548707) — CC BY-NC-ND 3.0
   - *Sirenity* (Hang & Halo) by [Aaron Ximm](https://archive.org/details/Handpans_and_the_Hang-12215) — CC BY-NC-SA 3.0 US
@@ -136,4 +137,4 @@ Open **`http://localhost:4173`**.
 
 ## License
 
-All source code in this repository is licensed under the **[MIT License](LICENSE)** — Copyright © 2026 Elkim (`elkimek`).
+All source code in this repository is licensed under the **[MIT License](LICENSE)** — Copyright © 2026 Elkim ([@ElkimXOC](https://x.com/ElkimXOC) / `elkimek`).
