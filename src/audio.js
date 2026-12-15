@@ -5,19 +5,19 @@
 
 const MUSIC_TRACKS = {
   handpan: {
-    src: './audio/handpan_nature.mp3',
+    src: './audio/handpan_sirenity.m4a',
     label: '🥁 Handpan',
-    title: 'Calm Handpan Nature — Siarhei Korbut',
-    targetVol: 0.42,
+    title: 'Sirenity (Acoustic Hang & Halo) — Aaron Ximm',
+    targetVol: 0.44,
   },
   hang: {
-    src: './audio/handpan_sirenity.mp3',
+    src: './audio/handpan_idle.m4a',
     label: '🪘 Hang Solo',
-    title: 'Sirenity (Acoustic Hang & Halo) — Aaron Ximm',
-    targetVol: 0.46,
+    title: 'Idle Hands (Acoustic Handpan) — Aaron Ximm',
+    targetVol: 0.44,
   },
   bowls: {
-    src: './audio/sound_bath.mp3',
+    src: './audio/sound_bath.m4a',
     label: '🪷 Sound Bath',
     title: 'Studio Sound Bath — Gordon Rosenberg',
     targetVol: 0.44,

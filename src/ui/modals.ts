@@ -36,6 +36,10 @@ export function openReportModal(grade: SessionGrade, phase: 'playing' | 'win' | 
 
 export function openDiodeModal() {
   const modal = document.getElementById('diode-modal');
+  const img = document.getElementById('diode-pcb-img') as HTMLImageElement | null;
+  if (img && !img.getAttribute('src') && img.dataset.src) {
+    img.src = img.dataset.src;
+  }
   if (modal) modal.hidden = false;
 }
 

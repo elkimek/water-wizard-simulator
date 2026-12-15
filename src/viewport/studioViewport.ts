@@ -100,6 +100,7 @@ export class StudioViewport {
   private lastTime = performance.now();
 
   private vp = { w: 1280, h: 720, scale: 1, ox: 0, oy: 0 };
+  private vignetteGrad: CanvasGradient | null = null;
   private userZoom = 1.0;
 
   public selectedItem: ItemKey | null = null;
@@ -191,6 +192,10 @@ export class StudioViewport {
       ox: w * 0.5 - 930 * scale,
       oy: centerScreenY - 495 * scale,
     };
+    const vig = this.ctx.createRadialGradient(w * 0.5, h * 0.48, h * 0.25, w * 0.5, h * 0.5, w * 0.72);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(3,7,15,0.46)');
+    this.vignetteGrad = vig;
   }
 
   public setZoom(nextZoom: number): number {
@@ -663,11 +668,10 @@ export class StudioViewport {
       ctx.fillRect(0, 0, w, h);
     }
 
-    const vig = ctx.createRadialGradient(w * 0.5, h * 0.48, h * 0.25, w * 0.5, h * 0.5, w * 0.72);
-    vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, 'rgba(3,7,15,0.46)');
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, w, h);
+    if (this.vignetteGrad) {
+      ctx.fillStyle = this.vignetteGrad;
+      ctx.fillRect(0, 0, w, h);
+    }
 
     if (!this.view) return;
     this._updateAnimations(dt);

@@ -126,9 +126,8 @@ Open **`http://localhost:4173`**.
 
 - **Simulator Author**: Built by **Elkim** ([@ElkimXOC on X](https://x.com/ElkimXOC) · [GitHub](https://github.com/elkimek)).
 - **Methodology, Research & Original Hardware**: Created in tribute to **Ngolo** ([@NgoloTesla](https://x.com/NgoloTesla)) and the [wizard.talk](https://wizard.talk/) community ([rabbithole.pdf](https://wizard.talk/rabbithole.pdf), [Official Shoppe](https://wizard.talk/p/4-shoppe)).
-- **Acoustic Background Recordings (Creative Commons)** — The three `.mp3` files in `public/audio/` are used under their respective Creative Commons licenses (separate from the MIT code license):
-  - *Calm Handpan Nature* by [Siarhei Korbut](https://archive.org/details/jamendo-548707) — CC BY-NC-ND 3.0
-  - *Sirenity* (Hang & Halo) by [Aaron Ximm](https://archive.org/details/Handpans_and_the_Hang-12215) — CC BY-NC-SA 3.0 US
+- **Acoustic Background Recordings (Creative Commons)** — The three `.m4a` files in `public/audio/` are used under their respective Creative Commons licenses (separate from the MIT code license):
+  - *Sirenity* &amp; *Idle Hands* (Hang &amp; Halo) by [Aaron Ximm](https://archive.org/details/Handpans_and_the_Hang-12215) — CC BY-NC-SA 3.0 US
   - *Studio Sound Bath Meditation* by [Gordon Rosenberg](https://archive.org/details/g-studio-7-6-26) — CC BY 4.0
 
 > **Educational Safety Disclaimer:** This application is an educational physics and workflow simulator. High-voltage circuits (`1.5 kV – 20 kV`) carry real electrical hazards—always follow proper electrical insulation, dry Class-0 PPE, one-hand-behind-back discipline, and local safety regulations if working with real hardware.
