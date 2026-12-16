@@ -150,11 +150,9 @@ export function getGuidedStep(view: LabView): GuidedStep {
   // ── FREE WORKBENCH SANDBOX (100% unguided, honest live diagnostics!) ──
   if (view.protocol === 'sandbox') {
     const warnings: string[] = [];
+    const symmetricHyper = view.circuit.hyperReady && view.circuit.elecAPol === 1 && view.circuit.elecBPol === -1;
     if (view.circuit.directShort) {
       warnings.push('SHORT CIRCUIT: Power (−) and (+) are wired directly together!');
-    }
-    if (view.circuit.polarityInvertedOnA) {
-      warnings.push('REVERSED POLARITY: Red (+) is wired to Vessel A electrode — making Positive (Cursed) water in Vessel A!');
     }
     if (view.volts >= 1500 && (view.vesselA.type === 'plastic_bag' || view.vesselB.type === 'plastic_bag')) {
       warnings.push(`DIELECTRIC RISK: ${view.volts.toLocaleString()} V will punch through a 30 µm plastic bag! Use Thin Borosilicate Glass.`);
@@ -182,11 +180,12 @@ export function getGuidedStep(view: LabView): GuidedStep {
     if (view.volts >= 1500 && view.power.isOn && !view.environment.glovesOn) {
       warnings.push('HV SAFETY: Put on Class-0 Gloves (and keep one hand behind your back) before touching live HV electrodes.');
     }
-    if (view.vesselA.waterType === 'co2_distilled' && view.vesselA.electrode && view.vesselA.electrode !== 'bdd') {
+    const bwVessel = symmetricHyper ? view.vesselB : view.vesselA;
+    if (bwVessel.waterType === 'co2_distilled' && bwVessel.electrode && bwVessel.electrode !== 'bdd') {
       warnings.push('TIP (#149): CO₂ water needs a Boron-Doped Diamond (BDD) wafer to synthesize HCOO⁻ Formate (otherwise stays OH⁻).');
     }
-    if (view.vesselA.waterType === 'tap') {
-      warnings.push('PURITY TIP (#400): Tap water lowers Vessel A purity (fluoride risk) — use Distilled or CO₂ Distilled for Vessel A.');
+    if (!symmetricHyper && view.vesselA.waterType === 'tap' && !view.circuit.polarityInvertedOnA) {
+      warnings.push('PURITY TIP (#400): Tap water lowers Vessel A purity (fluoride risk) — use Distilled or CO₂ Distilled for Blessed Water.');
     }
 
     const emptyBench =
@@ -200,24 +199,36 @@ export function getGuidedStep(view: LabView): GuidedStep {
 
     let title = emptyBench ? 'Empty Workbench — Build Freely' : 'Free Workbench Sandbox';
     let instruction = emptyBench
-      ? 'Drag or click any Power Source, 1 or 2 Vessels side-by-side, Foil, Plastic Wrap, Water, Electrodes, or Lab Tools onto the mat. Wire 1 vessel to lift-and-ground, or cross-wire 2 vessels to hypercharge.'
+      ? 'Drag or click items from the Supply Shelf, or pick a 1-Click Rig below (Classic Grounded, Hypercharge OH⁻, or Hypercharge HCOO⁻) to jump right in!'
       : twoVessel
-      ? 'Two vessels placed! Wrap both in foil + plastic wrap, fill, mount electrodes, and cross-wire (− → Elec A + Foil B; + → Elec B + Foil A). Remember: withdraw electrodes BEFORE turning power off, then check with the 1 µF Meter!'
-      : 'Single-vessel bench! Place a 2nd vessel anytime to build a 2-vessel hypercharger, or wire & lift Vessel A through the 1 µF Meter to Earth Ground.';
+      ? 'Two vessels placed! Cross-wire (− → one Elec + opposite Foil; + → other Elec + opposite Foil). Remember: withdraw BOTH electrodes BEFORE turning power OFF (#562)!'
+      : 'Single-vessel bench! Place a 2nd vessel anytime for 2-vessel Hypercharging, or wire & lift Vessel A through the 1 µF Meter to Earth Ground.';
 
     if (warnings.length > 0) {
       title = '⚠ Setup Issue Detected';
       instruction = warnings[0];
     } else if (view.power.isOn && view.circuit.hyperReady) {
-      title = `⚡ Hypercharging (${view.bwUcL.toFixed(1)} µC/L)`;
-      instruction = `Simultaneously charging BW (${view.bwUcL.toFixed(1)} µC/L) and CW (+${view.cwUcL.toFixed(1)} µC/L). Golden Rule: withdraw BOTH electrodes BEFORE turning power off to prevent 2 MΩ backwash!`;
+      const negUc = symmetricHyper ? view.cwUcL : view.bwUcL;
+      const posUc = symmetricHyper ? view.bwUcL : view.cwUcL;
+      title = `⚡ Hypercharging (${negUc.toFixed(1)} µC/L)`;
+      instruction = symmetricHyper
+        ? `Symmetric 2-Vessel Hypercharging active! Vessel A = Cursed (+${Math.abs(posUc).toFixed(1)} µC/L), Vessel B = Blessed (${negUc.toFixed(1)} µC/L). Golden Rule: withdraw BOTH electrodes BEFORE power OFF (#562)!`
+        : `Simultaneously charging Blessed (${negUc.toFixed(1)} µC/L) in Vessel A and Cursed (+${Math.abs(posUc).toFixed(1)} µC/L) in Vessel B. Golden Rule: withdraw BOTH electrodes BEFORE power OFF (#562)!`;
     } else if (view.power.isOn && view.circuit.classicReady) {
-      title = `⚡ Capacitor Loading (${view.vesselA.boundChargeNc.toFixed(1)} nC bound)`;
-      instruction =
-        'Bound charge is held across the dielectric! Withdraw Electrode A FIRST, then Lift Vessel A off the foil to trap net charge & pulse the 1 µF Meter.';
-    } else if (Math.abs(view.vesselA.netChargeNc) > 0.5) {
-      title = `✓ Vessel A Charged (${view.vesselA.ionSpecies})`;
-      instruction = `Trapped ${view.vesselA.netChargeNc.toFixed(1)} nC (${view.bwUcL.toFixed(2)} µC/L) · Purity ${Math.round(view.vesselA.purity)}%. Measure in Test & Polarity (1 µF Meter) or pour & seal with Vinolok!`;
+      const makingCw = view.circuit.polarityInvertedOnA;
+      title = makingCw
+        ? `⚡ Charging Positive (+) Cursed Water (${Math.abs(view.vesselA.boundChargeNc).toFixed(1)} nC)`
+        : `⚡ Capacitor Loading (${view.vesselA.boundChargeNc.toFixed(1)} nC bound)`;
+      instruction = makingCw
+        ? 'Red (+) is on Electrode A — intentionally generating Positive (+) Cursed Water in Vessel A! Withdraw Electrode A FIRST, then Lift Vessel A (or add a 2nd vessel to Hypercharge both).'
+        : 'Bound charge is held across the dielectric! Withdraw Electrode A FIRST, then Lift Vessel A off the foil to trap net charge & pulse the 1 µF Meter.';
+    } else if (Math.abs(view.vesselA.netChargeNc) > 0.5 || Math.abs(view.vesselB.netChargeNc) > 0.5) {
+      title = symmetricHyper
+        ? `✓ Symmetric Hypercharge Ready (V-B: ${view.vesselB.ionSpecies})`
+        : view.vesselA.netChargeNc > 0.5
+        ? `✓ Vessel A Charged (Cursed + · H⁺)`
+        : `✓ Vessel A Charged (${view.vesselA.ionSpecies})`;
+      instruction = `Vessel A: ${view.vesselA.netChargeNc.toFixed(1)} nC (${view.bwUcL.toFixed(2)} µC/L)${twoVessel ? ` · Vessel B: ${view.vesselB.netChargeNc.toFixed(1)} nC (${view.cwUcL.toFixed(2)} µC/L)` : ''}. Measure with the 1 µF Meter or bottle!`;
     }
 
     return {

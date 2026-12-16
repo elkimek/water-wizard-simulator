@@ -367,7 +367,36 @@ for (const pid of [
     }
   }
 
-  console.log('[PASS] All 12 failure & hazard invariants + 5 audit fixes + monotonic 6-lesson guided coach verified!');
+  // Symmetric 2-Vessel Hypercharging in Sandbox (Vessel A = CW +, Vessel B = BW −) produces ZERO polarity warnings!
+  const sSym = run([
+    { type: 'set_power', power: 'zapper' },
+    { type: 'set_vessel', target: 'A', vessel: 'thin_beaker' },
+    { type: 'toggle_foil', target: 'A' },
+    { type: 'toggle_insulation', target: 'A' },
+    { type: 'fill_water', target: 'A', water: 'tap' },
+    { type: 'set_electrode', target: 'A', electrode: 'copper' },
+    { type: 'set_vessel', target: 'B', vessel: 'thin_beaker' },
+    { type: 'toggle_foil', target: 'B' },
+    { type: 'toggle_insulation', target: 'B' },
+    { type: 'fill_water', target: 'B', water: 'co2_distilled' },
+    { type: 'set_electrode', target: 'B', electrode: 'bdd' },
+    { type: 'connect_wire', from: 'pwr_pos', to: 'elec_a', color: 'red' },
+    { type: 'connect_wire', from: 'pwr_neg', to: 'foil_a', color: 'black' },
+    { type: 'connect_wire', from: 'pwr_neg', to: 'elec_b', color: 'black' },
+    { type: 'connect_wire', from: 'pwr_pos', to: 'foil_b', color: 'red' },
+    { type: 'toggle_gloves' },
+    { type: 'set_time_scale', scale: 60 },
+    { type: 'toggle_power', on: true },
+    ...Array.from({ length: 20 }, (): LabAction => ({ type: 'tick', dt: 0.25 })),
+  ], 'sandbox');
+  const vSym = engine.viewFor(sSym);
+  const symDiag = engine.getGuidedStep(vSym);
+  assert.equal(vSym.circuit.hyperReady, true);
+  assert.equal(symDiag.warnings?.length ?? 0, 0, `Expected 0 warnings for symmetric hypercharging, got: ${JSON.stringify(symDiag.warnings)}`);
+  assert.equal(vSym.vesselA.ionSpecies, 'H+');
+  assert.equal(vSym.vesselB.ionSpecies, 'HCOO-');
+
+  console.log('[PASS] All 12 failure & hazard invariants + 5 audit fixes + symmetric hypercharging + monotonic 6-lesson guided coach verified!');
 }
 
 console.log('ALL PHASE 1 TESTS PASSED.');

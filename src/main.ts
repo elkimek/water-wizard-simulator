@@ -582,22 +582,31 @@ function syncUI() {
   (document.getElementById('protocol-select') as HTMLSelectElement).value = view.protocol;
   document.getElementById('m-volts')!.textContent = `${view.volts.toLocaleString()} V`;
 
+  const symHyper =
+    view.protocol === 'sandbox' &&
+    view.circuit.hyperReady &&
+    view.circuit.elecAPol === 1 &&
+    view.circuit.elecBPol === -1;
+  const dispBwUcL = symHyper ? view.cwUcL : view.bwUcL;
+  const dispCwUcL = symHyper ? view.bwUcL : view.cwUcL;
+  const dispSpecies = symHyper ? view.vesselB.ionSpecies : view.vesselA.ionSpecies;
+
   const bwEl = document.getElementById('m-bw')!;
-  bwEl.textContent = formatCharge(view.bwUcL);
-  bwEl.className = `m-val ${view.bwUcL > 0.01 ? 'red' : view.vesselA.ionSpecies === 'HCOO-' ? 'emerald' : 'cyan'}`;
+  bwEl.textContent = formatCharge(dispBwUcL);
+  bwEl.className = `m-val ${dispBwUcL > 0.01 ? 'red' : dispSpecies === 'HCOO-' ? 'emerald' : 'cyan'}`;
 
   const cwWrap = document.getElementById('m-cw-wrap')!;
-  cwWrap.hidden = view.mode !== 'hypercharge' && view.vesselB.type === null && view.cwUcL < 0.01;
-  document.getElementById('m-cw')!.textContent = formatCharge(view.cwUcL);
+  cwWrap.hidden = view.mode !== 'hypercharge' && view.vesselB.type === null && Math.abs(dispCwUcL) < 0.01;
+  document.getElementById('m-cw')!.textContent = formatCharge(dispCwUcL);
 
   const spEl = document.getElementById('m-species')!;
-  spEl.textContent = view.vesselA.ionSpecies === 'neutral' ? 'Neutral' : view.vesselA.ionSpecies;
+  spEl.textContent = dispSpecies === 'neutral' ? 'Neutral' : dispSpecies;
   spEl.className = `m-val ${
-    view.vesselA.ionSpecies === 'HCOO-'
+    dispSpecies === 'HCOO-'
       ? 'emerald'
-      : view.vesselA.ionSpecies === 'OH-'
+      : dispSpecies === 'OH-'
       ? 'cyan'
-      : view.vesselA.ionSpecies === 'H+'
+      : dispSpecies === 'H+'
       ? 'red'
       : ''
   }`;
@@ -623,6 +632,7 @@ function syncUI() {
   if (!graphPanel.hidden) drawGraph(view);
 
   const assistBtn = document.getElementById('btn-step-assist') as HTMLButtonElement;
+  const autoBuildBtn = document.getElementById('btn-auto-build-rig') as HTMLButtonElement | null;
   const diodeCta = document.getElementById('btn-step-diode') as HTMLButtonElement;
   const sandboxRow = document.getElementById('sandbox-mode-row') as HTMLDivElement;
   const progFill = document.getElementById('step-progress-fill') as HTMLElement;
@@ -634,9 +644,15 @@ function syncUI() {
     document.getElementById('step-instruction')!.innerHTML = linkifyReferences(step.instruction);
     document.getElementById('step-why-text')!.innerHTML = linkifyReferences(step.why);
     assistBtn.hidden = true;
+    if (autoBuildBtn) autoBuildBtn.hidden = true;
     diodeCta.hidden = true;
     sandboxRow.hidden = false;
   } else {
+    const rigReady =
+      (view.mode === 'hypercharge' ? view.circuit.hyperReady : view.circuit.classicReady) &&
+      (!view.protocolInfo.requirePolarityCheck || view.power.polarityVerified) &&
+      (view.protocol !== 'super_zapper' || view.power.overclock);
+    const hasProgress = Math.abs(view.bwUcL) > 0.01 || view.preservation.bwBottled || view.power.isOn;
     document.getElementById('step-badge')!.textContent = step.complete
       ? '✓ READY TO FINISH'
       : `STEP ${step.stepNum} OF ${step.totalSteps}`;
@@ -645,6 +661,7 @@ function syncUI() {
     document.getElementById('step-instruction')!.innerHTML = linkifyReferences(step.instruction);
     document.getElementById('step-why-text')!.innerHTML = linkifyReferences(step.why);
     assistBtn.hidden = false;
+    if (autoBuildBtn) autoBuildBtn.hidden = Boolean(step.complete) || rigReady || hasProgress;
     diodeCta.hidden = !step.openDiodeModal;
     sandboxRow.hidden = true;
     assistBtn.textContent = step.complete ? '✨ Finish & Grade Session' : '✨ Show / Do This Step For Me';
@@ -913,6 +930,12 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  const presetBtn = target.closest<HTMLElement>('[data-preset]');
+  if (presetBtn && presetBtn.dataset.preset) {
+    loadQuickPreset(presetBtn.dataset.preset as 'classic_grounded' | 'hyper_oh' | 'hyper_hcoo');
+    return;
+  }
+
   const shopAdd = target.closest<HTMLElement>('[data-shoppe-add]');
   if (shopAdd && shopAdd.dataset.shoppeAdd) {
     e.stopPropagation();
@@ -1024,37 +1047,146 @@ const toggleGraph = (forceShow?: boolean) => {
 graphBtn?.addEventListener('click', () => toggleGraph());
 document.getElementById('btn-close-graph')?.addEventListener('click', () => toggleGraph(false));
 
-document.getElementById('btn-preset-20kv')?.addEventListener('click', () => {
+function runBatchPreset(actions: LabAction[], toastMsg: string) {
   undoStack = [];
   graphHistory = [];
   viewport.selectedItem = null;
   selectionBar.hidden = true;
   lastSelectionHtml = '';
-  const presetActs: LabAction[] = [
-    { type: 'set_protocol', protocol: 'sandbox' },
-    { type: 'set_power', power: 'super_zapper' },
-    { type: 'toggle_overclock' },
-    { type: 'set_vessel', target: 'A', vessel: 'thin_beaker' },
-    { type: 'set_volume', target: 'A', volumeMl: 600 },
-    { type: 'toggle_foil', target: 'A' },
-    { type: 'toggle_insulation', target: 'A' },
-    { type: 'fill_water', target: 'A', water: 'co2_distilled' },
-    { type: 'set_electrode', target: 'A', electrode: 'bdd' },
-    { type: 'set_vessel', target: 'B', vessel: 'thin_beaker' },
-    { type: 'set_volume', target: 'B', volumeMl: 600 },
-    { type: 'toggle_foil', target: 'B' },
-    { type: 'toggle_insulation', target: 'B' },
-    { type: 'fill_water', target: 'B', water: 'tap' },
-    { type: 'set_electrode', target: 'B', electrode: 'copper' },
-    { type: 'auto_wire_recommended' },
-    { type: 'toggle_gloves' },
-    { type: 'place_tool', tool: 'preserve', placed: true },
-  ];
-  for (const a of presetActs) {
+  document.getElementById('report-modal')!.hidden = true;
+  closeDiodeModal();
+  for (const a of actions) {
     state = engine.applyAction(state, 'player', a, {});
   }
+  audio.playClipSnap();
   sampleGraph(true);
   syncUI();
+  const toastEl = document.getElementById('live-toast')!;
+  toastEl.textContent = toastMsg;
+  toastEl.className = 'live-toast success';
+  toastEl.hidden = false;
+  customToastUntilMs = performance.now() + 5000;
+}
+
+function loadQuickPreset(preset: 'classic_grounded' | 'hyper_oh' | 'hyper_hcoo') {
+  if (preset === 'classic_grounded') {
+    runBatchPreset(
+      [
+        { type: 'set_protocol', protocol: 'sandbox' },
+        { type: 'set_power', power: 'zapper' },
+        { type: 'verify_diode_polarity', side: 'stripe', polarity: 'pos' },
+        { type: 'set_vessel', target: 'A', vessel: 'thin_beaker' },
+        { type: 'toggle_foil', target: 'A' },
+        { type: 'toggle_insulation', target: 'A' },
+        { type: 'fill_water', target: 'A', water: 'distilled' },
+        { type: 'set_electrode', target: 'A', electrode: 'platinum' },
+        { type: 'place_tool', tool: 'meter', placed: true },
+        { type: 'place_tool', tool: 'ground', placed: true },
+        { type: 'place_tool', tool: 'preserve', placed: true },
+        { type: 'auto_wire_recommended' },
+        { type: 'toggle_gloves' },
+      ],
+      '⚡ Loaded Classic Grounded (1.5 kV + Platinum + 1 µF Meter → Earth)! Press Space or click Turn Power ON.'
+    );
+  } else if (preset === 'hyper_oh') {
+    runBatchPreset(
+      [
+        { type: 'set_protocol', protocol: 'sandbox' },
+        { type: 'set_power', power: 'zapper' },
+        { type: 'verify_diode_polarity', side: 'stripe', polarity: 'pos' },
+        { type: 'set_vessel', target: 'A', vessel: 'thin_beaker' },
+        { type: 'toggle_foil', target: 'A' },
+        { type: 'toggle_insulation', target: 'A' },
+        { type: 'fill_water', target: 'A', water: 'distilled' },
+        { type: 'set_electrode', target: 'A', electrode: 'platinum' },
+        { type: 'set_vessel', target: 'B', vessel: 'thin_beaker' },
+        { type: 'toggle_foil', target: 'B' },
+        { type: 'toggle_insulation', target: 'B' },
+        { type: 'fill_water', target: 'B', water: 'tap' },
+        { type: 'set_electrode', target: 'B', electrode: 'copper' },
+        { type: 'place_tool', tool: 'preserve', placed: true },
+        { type: 'auto_wire_recommended' },
+        { type: 'toggle_gloves' },
+      ],
+      '⚡ Loaded 2-Vessel Hypercharging OH⁻ (1.5 kV + Platinum)! Click Turn Power ON + 60× Fast.'
+    );
+  } else {
+    runBatchPreset(
+      [
+        { type: 'set_protocol', protocol: 'sandbox' },
+        { type: 'set_power', power: 'super_zapper' },
+        { type: 'toggle_overclock' },
+        { type: 'set_vessel', target: 'A', vessel: 'thin_beaker' },
+        { type: 'set_volume', target: 'A', volumeMl: 600 },
+        { type: 'toggle_foil', target: 'A' },
+        { type: 'toggle_insulation', target: 'A' },
+        { type: 'fill_water', target: 'A', water: 'co2_distilled' },
+        { type: 'set_electrode', target: 'A', electrode: 'bdd' },
+        { type: 'set_vessel', target: 'B', vessel: 'thin_beaker' },
+        { type: 'set_volume', target: 'B', volumeMl: 600 },
+        { type: 'toggle_foil', target: 'B' },
+        { type: 'toggle_insulation', target: 'B' },
+        { type: 'fill_water', target: 'B', water: 'tap' },
+        { type: 'set_electrode', target: 'B', electrode: 'copper' },
+        { type: 'place_tool', tool: 'preserve', placed: true },
+        { type: 'auto_wire_recommended' },
+        { type: 'toggle_gloves' },
+      ],
+      '⚡ Loaded 20 kV 2×600 mL CO₂ + BDD Hypercharging HCOO⁻! Click Turn Power ON + 60× Fast.'
+    );
+  }
+}
+
+function autoBuildCurrentLesson() {
+  const pid = state.protocol;
+  if (pid === 'sandbox') return;
+  const info = engine.viewFor(state).protocolInfo;
+  const acts: LabAction[] = [{ type: 'set_protocol', protocol: pid }, { type: 'set_power', power: info.recommendedPower }];
+
+  if (pid === 'new_9v_dual') acts.push({ type: 'set_battery_count', count: 4 });
+  if (info.requirePolarityCheck) {
+    if (info.recommendedPower === 'super_zapper') {
+      acts.push(
+        { type: 'toggle_power', on: true },
+        { type: 'run_flame_test', target: 'pwr_neg' },
+        { type: 'toggle_power', on: false },
+        { type: 'toggle_overclock' }
+      );
+    } else {
+      acts.push({ type: 'verify_diode_polarity', side: 'stripe', polarity: 'pos' });
+    }
+  }
+  acts.push(
+    { type: 'set_vessel', target: 'A', vessel: info.recommendedVessel },
+    { type: 'toggle_foil', target: 'A' },
+    { type: 'toggle_insulation', target: 'A' },
+    { type: 'fill_water', target: 'A', water: info.recommendedWater },
+    { type: 'set_electrode', target: 'A', electrode: info.recommendedElectrode }
+  );
+  if (info.mode === 'hypercharge') {
+    acts.push(
+      { type: 'set_vessel', target: 'B', vessel: info.recommendedVessel },
+      { type: 'toggle_foil', target: 'B' },
+      { type: 'toggle_insulation', target: 'B' },
+      { type: 'fill_water', target: 'B', water: 'tap' },
+      { type: 'set_electrode', target: 'B', electrode: pid === 'new_9v_dual' ? 'spoon' : 'copper' }
+    );
+  }
+  acts.push({ type: 'auto_wire_recommended' });
+  if (info.recommendedPower !== 'battery_9v') acts.push({ type: 'toggle_gloves' });
+
+  runBatchPreset(acts, `⚡ Auto-built full ${info.shortName} rig! Ready to Turn Power ON and charge.`);
+}
+
+document.getElementById('btn-auto-build-rig')?.addEventListener('click', autoBuildCurrentLesson);
+document.getElementById('btn-changelog')?.addEventListener('click', () => {
+  document.getElementById('changelog-modal')!.hidden = false;
+});
+document.getElementById('btn-close-changelog')?.addEventListener('click', () => {
+  document.getElementById('changelog-modal')!.hidden = true;
+});
+document.getElementById('btn-changelog-ok')?.addEventListener('click', () => {
+  document.getElementById('changelog-modal')!.hidden = true;
 });
 
 document.getElementById('btn-save-sandbox')?.addEventListener('click', () => {
@@ -1203,6 +1335,7 @@ window.addEventListener('keydown', (e) => {
     document.getElementById('grimoire-modal')!.hidden = true;
     document.getElementById('report-modal')!.hidden = true;
     document.getElementById('shoppe-modal')!.hidden = true;
+    document.getElementById('changelog-modal')!.hidden = true;
   } else if (e.key === 'm' || e.key === 'M') {
     audio.setSfxMuted(!audio.sfxMuted);
   }

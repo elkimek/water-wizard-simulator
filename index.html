@@ -72,13 +72,19 @@
       <p id="step-instruction" class="step-inst"></p>
       <div class="step-why"><strong>Why?</strong> <span id="step-why-text"></span></div>
       <div id="sandbox-mode-row" class="btn-row" style="margin-bottom:7px" hidden>
-        <button class="ctrl-btn gold-cta" id="btn-preset-20kv" title="Load 20kV Super-Zapper + 2× 600mL CO₂ BDD Setup">⚡ 20kV 2×600mL</button>
         <button class="ctrl-btn accent-btn" id="btn-save-sandbox" title="Save current sandbox bench">💾 Save</button>
         <button class="ctrl-btn" id="btn-load-sandbox" title="Load saved sandbox bench">📂 Load</button>
         <button class="ctrl-btn danger-btn" data-act="reset">🧹 Clear</button>
       </div>
       <button id="btn-step-diode" class="assist-btn" style="margin-bottom:5px;border-color:rgba(0,209,255,0.65);color:#7dd3fc" hidden>🔍 Inspect Zapper PCB Diode</button>
       <button id="btn-step-assist" class="assist-btn">✨ Show / Do This Step For Me</button>
+      <button id="btn-auto-build-rig" class="assist-btn auto-build-btn" title="Assemble &amp; wire this entire lesson's rig in 1 click so you can jump straight to charging!">⚡ Auto-Build Full Rig (Skip Setup)</button>
+      <div class="quick-presets-strip">
+        <span class="qp-label">1-Click Rigs:</span>
+        <button class="qp-btn" data-preset="classic_grounded" title="Load ready-to-run Classic 1.5kV Grounded + 1µF Meter setup">Classic ⏚</button>
+        <button class="qp-btn" data-preset="hyper_oh" title="Load ready-to-run 2-Vessel Hypercharging OH⁻ setup">Hyper OH⁻</button>
+        <button class="qp-btn" data-preset="hyper_hcoo" title="Load ready-to-run 20kV 2-Vessel CO₂ + BDD Hypercharging HCOO⁻ setup">Hyper HCOO⁻</button>
+      </div>
       <div id="live-toast" class="live-toast" hidden></div>
     </div>
   </aside>
@@ -93,8 +99,10 @@
     <div class="graph-stats" id="graph-stats">BW: 0.0 nC/L · CW: 0.0 nC/L · 1µF: 0.0 mV</div>
   </aside>
 
-  <!-- Subtle Creator & Open-Source Credit Badge -->
+  <!-- Subtle Creator, Version Changelog & Open-Source Credit Badge -->
   <div id="credit-pill">
+    <button id="btn-changelog" class="credit-ver-btn" title="View What's New &amp; Release Changelog">v3.1</button>
+    <span class="credit-sep">·</span>
     <span>Made by <a href="https://x.com/ElkimXOC" target="_blank" rel="noopener noreferrer" title="Elkim on X (@ElkimXOC)">@ElkimXOC</a></span>
     <span class="credit-sep">·</span>
     <a href="https://github.com/elkimek/water-wizard-simulator" target="_blank" rel="noopener noreferrer" title="Open-source MIT repo on GitHub">GitHub ↗</a>
@@ -322,6 +330,44 @@
             </ul>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- What's New / Release Changelog Modal -->
+  <div id="changelog-modal" class="modal" hidden>
+    <div class="modal-card shoppe-card">
+      <div class="modal-head">
+        <h2>📋 Water Wizard Studio — Changelog</h2>
+        <button id="btn-close-changelog" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="cl-release">
+          <div class="cl-head"><span class="cl-ver">v3.1.0</span> <span class="cl-date">2026-12-16 · Community Feedback Update</span></div>
+          <ul>
+            <li><strong>1-Click Ready-to-Run Presets</strong> (requested by <em>ihopethiswillfi</em>): Instantly load <strong>Classic ⏚ (Grounded)</strong>, <strong>Hypercharging OH⁻</strong>, or <strong>Hypercharging HCOO⁻</strong> from any screen with one click!</li>
+            <li><strong>⚡ Auto-Build Full Rig (Skip Setup):</strong> Added directly below <em>Show / Do This Step For Me</em> in every lesson so experienced users can assemble &amp; wire the entire rig in one click and jump straight to charging.</li>
+            <li><strong>Symmetric 2-Vessel Hypercharging &amp; CW Sandbox Support</strong> (feedback from <em>Ædmin'golo</em>): Wiring Cursed Water (+) on Vessel A &amp; Blessed Water (−) on Vessel B in Sandbox now works seamlessly with zero polarity error.</li>
+            <li><strong>Release Changelog &amp; Service Worker Auto-Update:</strong> Versioned offline caching with a one-click <em>Update Now</em> banner when new builds ship.</li>
+          </ul>
+        </div>
+        <div class="cl-release">
+          <div class="cl-head"><span class="cl-ver">v3.0.2</span> <span class="cl-date">2026-12-15 · Hosting &amp; Performance</span></div>
+          <ul>
+            <li><strong>&gt;10× Lower Bandwidth:</strong> Compressed all 3 real studio acoustic tracks to 64 kbps stereo AAC (<code>.m4a</code>, ~1 MB each) and optimized all 21 WebP sprites (−58%), cutting cold load to <code>413 KB</code>.</li>
+            <li><strong>Official Shoppe Basket &amp; Live Links:</strong> Direct zero-commission checkout to Ngolo's Shoppe (<a class="ref-link" href="https://wizard.talk/p/4-shoppe" target="_blank" rel="noopener noreferrer">wizard.talk/p/4-shoppe ↗</a>) + every <code>#thread</code> and <a class="ref-link pdf-ref" href="https://wizard.talk/rabbithole.pdf" target="_blank" rel="noopener noreferrer">📄 rabbithole.pdf ↗</a> citation is clickable.</li>
+          </ul>
+        </div>
+        <div class="cl-release">
+          <div class="cl-head"><span class="cl-ver">v3.0.0</span> <span class="cl-date">2026-12-11 · Photorealistic Studio Release</span></div>
+          <ul>
+            <li><strong>6 Guided Lessons + Empty Sandbox:</strong> From 9V Plastic Bag lift to 20 kV Super-Zapper + CO₂/BDD <code>HCOO⁻</code> Formate, with live <code>1 µF</code> multimeter verification, 2-lead Candle Flame check, <code>2 MΩ</code> backwash drain, animated Vinolok bottling, and frost-line CW burial.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-foot shoppe-foot">
+        <a class="ctrl-btn" href="https://github.com/elkimek/water-wizard-simulator/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">📄 Full CHANGELOG.md on GitHub ↗</a>
+        <button id="btn-changelog-ok" class="ctrl-btn finish-cta">Close</button>
       </div>
     </div>
   </div>

@@ -709,7 +709,7 @@ export class StudioViewport {
       ctx.fillText('★ Empty Studio Workbench', 930, 448);
       ctx.font = '600 15px Inter, system-ui, sans-serif';
       ctx.fillStyle = '#93c5fd';
-      ctx.fillText('Drag or click items from the Supply Shelf below — or click "⚡ 20kV 2×600mL" on the left', 930, 486);
+      ctx.fillText('Drag or click items from the Supply Shelf below — or pick a 1-Click Rig on the left!', 930, 486);
       ctx.font = '600 13px Inter, system-ui, sans-serif';
       ctx.fillStyle = '#ffde32';
       ctx.fillText('Tip: Scroll wheel to zoom · Click any item to edit mL / foil / electrodes · Space = Power', 930, 518);
@@ -1999,7 +1999,12 @@ export class StudioViewport {
       } else if (pt.zone === 'B' && activeB) {
         const x = pB.x + Math.cos(-pt.angle) * pt.rad;
         const y = pB.y - 38 + Math.sin(pt.angle * 1.3) * 40;
-        ctx.fillStyle = 'rgba(255,59,92,0.82)';
+        ctx.fillStyle =
+          v.vesselB.netChargeNc < -1
+            ? v.vesselB.ionSpecies === 'HCOO-'
+              ? 'rgba(16,245,196,0.85)'
+              : 'rgba(0,209,255,0.85)'
+            : 'rgba(255,59,92,0.82)';
         ctx.beginPath();
         ctx.arc(x, y, pt.size, 0, Math.PI * 2);
         ctx.fill();
