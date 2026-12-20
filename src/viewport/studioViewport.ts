@@ -157,6 +157,27 @@ export class StudioViewport {
     this._loadSprites();
     this.resize();
     this._bindEvents();
+    this._bindContextRecovery();
+  }
+
+  private _bindContextRecovery() {
+    this.canvas.addEventListener('contextlost', (e) => {
+      e.preventDefault();
+    });
+    this.canvas.addEventListener('contextrestored', () => {
+      const next = this.canvas.getContext('2d');
+      if (next) this.ctx = next;
+      this.resize();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        if (this.ctx.isContextLost?.()) {
+          const next = this.canvas.getContext('2d');
+          if (next) this.ctx = next;
+        }
+        this.resize();
+      }
+    });
   }
 
   private _loadSprites() {
@@ -171,9 +192,13 @@ export class StudioViewport {
   }
 
   public resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
+    // Cap backing store to ~2.8M pixels (~11 MB RGBA) so ultrawide/4K HiDPI screens
+    // stay crisp without exhausting Chromium GPU VRAM under heavy system GPU load.
+    const MAX_CANVAS_PIXELS = 2_800_000;
+    const budgetDpr = Math.sqrt(MAX_CANVAS_PIXELS / Math.max(1, w * h));
+    const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2, budgetDpr));
     this.canvas.width = Math.round(w * dpr);
     this.canvas.height = Math.round(h * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

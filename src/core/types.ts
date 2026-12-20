@@ -301,7 +301,7 @@ export type LabAction =
   | { type: 'toggle_insulation'; target?: 'A' | 'B' }
   | { type: 'fill_water'; target?: 'A' | 'B'; water: WaterId }
   | { type: 'empty_water'; target?: 'A' | 'B' }
-  | { type: 'set_volume'; target?: 'A' | 'B'; volumeMl: 250 | 350 | 600 }
+  | { type: 'set_volume'; target?: 'A' | 'B'; volumeMl: number }
   | { type: 'set_electrode'; target?: 'A' | 'B'; electrode: ElectrodeId }
   | { type: 'remove_electrode'; target?: 'A' | 'B' }
   | { type: 'swap_electrodes' }

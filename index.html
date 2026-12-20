@@ -38,6 +38,7 @@
 
     <div class="quick-actions">
       <button id="btn-shoppe" class="pill-btn shoppe-pill" title="Official Water Wizard Shoppe Basket (Supports Ngolo directly!)">🛒 Basket</button>
+      <button id="btn-compare" class="pill-btn gold-btn" title="A/B Experiment Compare Lab — race two setups side by side!">⚖️ Compare</button>
       <button id="btn-undo" class="pill-btn" title="Undo Last Action (Ctrl+Z)" disabled>↩ Undo</button>
       <button id="btn-graph" class="pill-btn active-cyan" title="Live Charging Curve & 1 µF Oscilloscope">📈 Graph</button>
       <button id="btn-music" class="pill-btn active-cyan" title="Cycle Real Studio Soundtracks: Handpan (Sirenity) → Hang Solo (Idle Hands) → Crystal Sound Bath → Off">🥁 Handpan</button>
@@ -101,7 +102,7 @@
 
   <!-- Subtle Creator, Version Changelog & Open-Source Credit Badge -->
   <div id="credit-pill">
-    <button id="btn-changelog" class="credit-ver-btn" title="View What's New &amp; Release Changelog">v3.1</button>
+    <button id="btn-changelog" class="credit-ver-btn" title="View What's New &amp; Release Changelog">v3.2</button>
     <span class="credit-sep">·</span>
     <span>Made by <a href="https://x.com/ElkimXOC" target="_blank" rel="noopener noreferrer" title="Elkim on X (@ElkimXOC)">@ElkimXOC</a></span>
     <span class="credit-sep">·</span>
@@ -343,6 +344,13 @@
       </div>
       <div class="modal-body">
         <div class="cl-release">
+          <div class="cl-head"><span class="cl-ver">v3.2.0</span> <span class="cl-date">2026-12-20 · A/B Compare Lab &amp; GPU Resilience</span></div>
+          <ul>
+            <li><strong>⚖️ A/B Experiment Compare Lab</strong> (inspired by <em>ihopethiswillfi</em>): Click <code>⚖️ Compare</code> in the top bar to race two setups side-by-side, tweak any single parameter on Rig B (vessel material, volume, foil height, sleeve, voltage, humidity, electrode, 1-vessel vs 2-vessel), watch synced dual charge curves + live schematics, read physics explanations with <code>wizard.talk</code> links, and load either rig directly onto the workbench.</li>
+            <li><strong>GPU Canvas Resilience:</strong> Caps the full-screen canvas backing store to a safe VRAM budget on ultrawide/4K displays and auto-recovers on GPU <code>contextlost</code> / <code>contextrestored</code> events.</li>
+          </ul>
+        </div>
+        <div class="cl-release">
           <div class="cl-head"><span class="cl-ver">v3.1.0</span> <span class="cl-date">2026-12-16 · Community Feedback Update</span></div>
           <ul>
             <li><strong>1-Click Ready-to-Run Presets</strong> (requested by <em>ihopethiswillfi</em>): Instantly load <strong>Classic ⏚ (Grounded)</strong>, <strong>Hypercharging OH⁻</strong>, or <strong>Hypercharging HCOO⁻</strong> from any screen with one click!</li>
@@ -414,6 +422,74 @@
           <a class="ctrl-btn" href="https://wizard.talk/p/4-shoppe" target="_blank" rel="noopener noreferrer">🌐 Visit wizard.talk/p/4-shoppe</a>
           <a id="btn-shoppe-checkout" class="ctrl-btn finish-cta disabled" href="https://wizard.talk/p/4-shoppe" target="_blank" rel="noopener noreferrer">Add items above to checkout</a>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- A/B Experiment Compare Lab Modal (Option B) -->
+  <div id="compare-modal" class="modal" hidden>
+    <div class="modal-card compare-card">
+      <div class="modal-head">
+        <h2>⚖️ A/B Experiment Compare Lab — Change 1 Parameter &amp; Race</h2>
+        <button id="btn-close-compare" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body compare-body">
+        <div class="cmp-toolbar">
+          <select id="cmp-battle-select" class="cmp-select" aria-label="Choose curated A/B battle"></select>
+          <select id="cmp-base-select" class="cmp-select" aria-label="Clone a base preset into both rigs"></select>
+          <select id="cmp-duration" class="cmp-select cmp-select-sm" aria-label="Race duration">
+            <option value="60">60 sec</option>
+            <option value="180" selected>3 min</option>
+            <option value="600">10 min</option>
+          </select>
+          <button id="btn-cmp-import" class="ctrl-btn" title="Clone your current main workbench into Rig A &amp; Rig B">📥 From Bench</button>
+          <button id="btn-cmp-sync" class="ctrl-btn" title="Copy Rig A settings into Rig B so you can change 1 variable">⇄ Sync B = A</button>
+          <button id="btn-cmp-play" class="ctrl-btn gold-cta">▶ Watch Live Race</button>
+          <button id="btn-cmp-instant" class="ctrl-btn accent-btn">⚡ Instant Result</button>
+        </div>
+
+        <div class="cmp-results-grid">
+          <div class="cmp-chart-wrap">
+            <div class="cmp-chart-head">
+              <span id="cmp-clock">Synced Sim Time: 03:00 / 03:00 · Y-axis: |BW µC/L|</span>
+              <div class="cmp-legend">
+                <span><i class="cmp-swatch cyan"></i>Rig A (Baseline)</span>
+                <span><i class="cmp-swatch gold"></i>Rig B (Variant)</span>
+              </div>
+            </div>
+            <canvas id="cmp-chart" width="640" height="138"></canvas>
+          </div>
+          <div id="cmp-verdict" class="cmp-verdict"></div>
+        </div>
+
+        <div class="cmp-rigs-grid">
+          <section class="cmp-rig-col cmp-rig-a">
+            <div class="cmp-rig-head">
+              <span class="cmp-dot cyan"></span>
+              <strong>RIG A · Baseline</strong>
+              <div id="cmp-stats-a" class="cmp-stats-inline"></div>
+            </div>
+            <canvas id="cmp-preview-a" class="cmp-preview" width="460" height="92"></canvas>
+            <div id="cmp-form-a" class="cmp-form"></div>
+          </section>
+
+          <section class="cmp-rig-col cmp-rig-b">
+            <div class="cmp-rig-head">
+              <span class="cmp-dot gold"></span>
+              <strong>RIG B · Variant</strong>
+              <div id="cmp-stats-b" class="cmp-stats-inline"></div>
+            </div>
+            <canvas id="cmp-preview-b" class="cmp-preview" width="460" height="92"></canvas>
+            <div id="cmp-form-b" class="cmp-form"></div>
+          </section>
+        </div>
+      </div>
+      <div class="modal-foot shoppe-foot">
+        <div class="btn-row">
+          <button id="btn-cmp-load-a" class="ctrl-btn accent-btn">🔵 Load Rig A on Bench →</button>
+          <button id="btn-cmp-load-b" class="ctrl-btn gold-cta">🟡 Load Rig B on Bench →</button>
+        </div>
+        <button id="btn-cmp-close-foot" class="ctrl-btn finish-cta">Close</button>
       </div>
     </div>
   </div>

@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
 import * as engine from '../src/core/engine.ts';
+import {
+  COMPARE_BASE_PRESETS,
+  COMPARE_BATTLES,
+  explainCompareDelta,
+  extractCompareConfigFromWorld,
+  getDiffKeys,
+  runFullCompare,
+} from '../src/core/compare.ts';
 import type { LabAction, ProtocolId } from '../src/core/types.ts';
 
 function run(actions: LabAction[], protocol: ProtocolId = 'classic_9v_bag') {
@@ -396,7 +404,46 @@ for (const pid of [
   assert.equal(vSym.vesselA.ionSpecies, 'H+');
   assert.equal(vSym.vesselB.ionSpecies, 'HCOO-');
 
-  console.log('[PASS] All 12 failure & hazard invariants + 5 audit fixes + symmetric hypercharging + monotonic 6-lesson guided coach verified!');
+  // A/B Compare Lab Engine Tests (v3.2.0)
+  {
+    const base = COMPARE_BASE_PRESETS.hyper_oh.config;
+
+    // 1. Smaller CW beaker (150 mL vs 350 mL) reduces series capacitance C_eff and lowers Rig B charge
+    const cwBattle = runFullCompare(base, { ...base, volumeB: 150 }, 180);
+    assert.deepEqual(getDiffKeys(base, { ...base, volumeB: 150 }), ['volumeB']);
+    const qA1 = Math.abs(engine.viewFor(cwBattle.runnerA.world).bwUcL);
+    const qB1 = Math.abs(engine.viewFor(cwBattle.runnerB.world).bwUcL);
+    assert.ok(qA1 > qB1, `Expected 350mL CW beaker (${qA1}) > 150mL CW beaker (${qB1})`);
+    assert.equal(explainCompareDelta(cwBattle.runnerA, cwBattle.runnerB).winner, 'A');
+
+    // 2. Plastic bag on CW side at 1.5 kV trips dielectric breakdown safely on Rig B
+    const bagBattle = runFullCompare(base, { ...base, vesselB: 'plastic_bag' }, 60);
+    assert.equal(bagBattle.runnerA.hazardNote, null);
+    assert.ok(bagBattle.runnerB.hazardNote?.includes('DIELECTRIC BREAKDOWN'));
+    assert.equal(explainCompareDelta(bagBattle.runnerA, bagBattle.runnerB).winner, 'A');
+
+    // 3. Dry sleeved beats Humid bare foil decisively
+    const humBattle = runFullCompare(base, { ...base, humidity: 'humid', sleevedA: false, sleevedB: false }, 180);
+    const qDry = Math.abs(engine.viewFor(humBattle.runnerA.world).bwUcL);
+    const qHum = Math.abs(engine.viewFor(humBattle.runnerB.world).bwUcL);
+    assert.ok(qDry > qHum * 3, `Expected dry (${qDry}) > 3x humid bare (${qHum})`);
+
+    // 4. All curated battles execute cleanly without exceptions
+    for (const battle of COMPARE_BATTLES) {
+      const res = runFullCompare(battle.rigA, battle.rigB, 60);
+      assert.ok(res.runnerA.samples.length >= 2);
+      assert.ok(res.runnerB.samples.length >= 2);
+      const exp = explainCompareDelta(res.runnerA, res.runnerB);
+      assert.ok(exp.headline.length > 0 && exp.reasons.length > 0);
+    }
+
+    // 5. Extract current bench round-trip
+    const extracted = extractCompareConfigFromWorld(sSym);
+    assert.equal(extracted.mode, 'hypercharge');
+    assert.equal(extracted.power, 'zapper');
+  }
+
+  console.log('[PASS] All 12 failure & hazard invariants + 5 audit fixes + symmetric hypercharging + monotonic 6-lesson guided coach + A/B Compare engine verified!');
 }
 
 console.log('ALL PHASE 1 TESTS PASSED.');

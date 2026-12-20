@@ -11,6 +11,7 @@ import type { ItemKey, LabAction, ProtocolId, SocketId, WireColor, WorldState } 
 import { StudioViewport } from './viewport/studioViewport.ts';
 import { closeDiodeModal, formatCharge, openDiodeModal, openReportModal } from './ui/modals.ts';
 import { getShoppeItem, renderShoppeModal, ShoppeBasket, syncShoppeBadge, type ShoppeKey } from './ui/shoppe.ts';
+import { CompareLabController } from './ui/compareModal.ts';
 import { linkifyReferences } from './ui/references.ts';
 import { initServiceWorkerUpdates } from './ui/pwaUpdate.ts';
 import { LabAudio } from './audio.js';
@@ -43,6 +44,27 @@ let shelfDrag: { spec: string; label: string; startX: number; startY: number; mo
 
 const audio = new LabAudio();
 const shoppeBasket = new ShoppeBasket();
+const compareLab = new CompareLabController(document.getElementById('compare-modal')!, {
+  getBenchState: () => state,
+  onLoadWorldOnBench: (world, label) => {
+    undoStack.push(structuredClone(state));
+    state = engine.applyAction(state, 'player', { type: 'load_snapshot', snapshot: world }, {});
+    viewport.selectedItem = null;
+    selectionBar.hidden = true;
+    lastSelectionHtml = '';
+    graphHistory = [];
+    audio.playClipSnap();
+    switchBottomTab('operate');
+    sampleGraph(true);
+    syncUI();
+    const toastEl = document.getElementById('live-toast')!;
+    toastEl.innerHTML = `⚖️ Loaded <strong>${label}</strong> from A/B Compare Lab onto the main workbench — ready to energize!`;
+    toastEl.className = 'live-toast success';
+    toastEl.hidden = false;
+    customToastUntilMs = performance.now() + 6500;
+  },
+  onSoundClick: () => audio.playClipSnap(),
+});
 
 function openShoppeModal() {
   renderShoppeModal(shoppeBasket);
@@ -1283,6 +1305,10 @@ document.getElementById('btn-close-grimoire')!.addEventListener('click', () => {
   document.getElementById('grimoire-modal')!.hidden = true;
 });
 document.getElementById('btn-shoppe')?.addEventListener('click', openShoppeModal);
+document.getElementById('btn-compare')?.addEventListener('click', () => {
+  audio.playClipSnap();
+  compareLab.open();
+});
 document.getElementById('btn-close-shoppe')?.addEventListener('click', () => {
   document.getElementById('shoppe-modal')!.hidden = true;
 });
@@ -1336,6 +1362,7 @@ window.addEventListener('keydown', (e) => {
     document.getElementById('report-modal')!.hidden = true;
     document.getElementById('shoppe-modal')!.hidden = true;
     document.getElementById('changelog-modal')!.hidden = true;
+    compareLab.close();
   } else if (e.key === 'm' || e.key === 'M') {
     audio.setSfxMuted(!audio.sfxMuted);
   }

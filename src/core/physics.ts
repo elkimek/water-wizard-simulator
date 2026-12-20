@@ -821,7 +821,8 @@ export function applyAction(
     case 'set_volume': {
       const target = action.target || 'A';
       const v = target === 'B' ? state.vesselB : state.vesselA;
-      const vol = action.volumeMl === 250 || action.volumeMl === 600 ? action.volumeMl : 350;
+      const raw = Math.round(Number(action.volumeMl) || 350);
+      const vol = Math.max(100, Math.min(1000, raw));
       v.volumeMl = vol;
       logEvent(state, 'info', `Set Vessel ${target} batch size to ${vol} mL.`);
       break;

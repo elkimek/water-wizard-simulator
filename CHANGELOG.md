@@ -2,6 +2,16 @@
 
 All notable changes to **Water Wizard Studio** are documented in this file.
 
+## [3.2.0] - 2026-12-20
+### Added
+- **⚖️ A/B Experiment Compare Lab** (`src/core/compare.ts` + `src/ui/compareModal.ts`, inspired by *ihopethiswillfi* on [wizard.talk #762](https://wizard.talk/d/762-water-wizard-simulator)):
+  - Open directly from the top bar (`⚖️ Compare`) to run two setups side-by-side in sync using the real deterministic physics engine.
+  - Includes 8 curated single-variable battles (e.g., Smaller CW Beaker 350 mL vs 150 mL, Thin 1 mm vs Thick 3 mm Glass, Plastic Bag vs Glass at 1.5 kV, Dry vs Humid Bare Foil, Foil Rim Flashover Limit, 12 kV vs 20 kV Overclock, Classic 1-Vessel vs 2-Vessel Hyper, Spoon vs Platinum Purity) plus `📥 From Bench` import.
+  - Highlights changed parameters on Rig B, renders live animated vessel schematics for both rigs, plots a synced dual charge curve, explains the physics delta with clickable `wizard.talk` links, and loads either rig straight onto the main workbench in 1 click.
+
+### Fixed
+- **GPU Canvas Resilience (`src/viewport/studioViewport.ts`):** Caps the full-screen `<canvas>` backing store to a safe ~2.8M pixel (~11 MB RGBA) budget on ultrawide/4K HiDPI displays and listens for `contextlost` / `contextrestored` + tab visibility recovery so the workbench survives Chromium GPU process resets under heavy system GPU load.
+
 ## [3.1.0] - 2026-12-16
 ### Added
 - **1-Click Ready-to-Run Presets** (`Classic ⏚`, `Hyper OH⁻`, `Hyper HCOO⁻`) accessible right inside the left panel on any screen (requested by *ihopethiswillfi* on [wizard.talk #762](https://wizard.talk/d/762-water-wizard-simulator)).
