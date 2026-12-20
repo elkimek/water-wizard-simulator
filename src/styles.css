@@ -32,6 +32,7 @@ html, body {
   width: 100%;
   height: 100%;
   display: block;
+  touch-action: none;
 }
 
 /* Projected 3D Binding Terminal Pins (pointer-events:none so canvas handles unified 2D snap!) */
@@ -306,9 +307,23 @@ html, body {
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
 }
 
-.step-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
-.step-badge { font-size: 10px; font-weight: 800; color: #07111f; background: var(--gold); padding: 2px 7px; border-radius: 999px; }
-.step-tools { display: flex; gap: 4px; }
+.step-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px; }
+.step-badge { font-size: 10px; font-weight: 800; color: #07111f; background: var(--gold); padding: 2px 7px; border-radius: 999px; flex-shrink: 0; }
+.step-mini-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.step-tools { display: flex; gap: 4px; flex-shrink: 0; }
+.gold-mini { border-color: rgba(255, 222, 50, 0.65); color: var(--gold); background: rgba(255, 222, 50, 0.14); font-weight: 800; }
+#step-card.collapsed { padding: 6px 9px; }
+#step-card.collapsed .step-top { margin-bottom: 0; }
+#step-card.collapsed .step-progress { display: none; }
 .step-progress { width: 100%; height: 3.5px; background: rgba(255, 255, 255, 0.1); border-radius: 999px; overflow: hidden; margin-bottom: 7px; }
 #step-progress-fill { height: 100%; width: 10%; background: linear-gradient(90deg, var(--cyan), var(--emerald)); transition: width 0.25s ease; }
 
@@ -498,6 +513,7 @@ html, body {
 }
 
 .shelf-tabs { display: flex; align-items: center; gap: 4px; padding: 5px 10px 0; background: rgba(5, 10, 20, 0.6); border-bottom: 1px solid rgba(255, 255, 255, 0.08); overflow-x: auto; }
+.shelf-tab-row { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
 .shelf-tab { background: transparent; border: none; border-bottom: 2.5px solid transparent; color: var(--muted); padding: 6px 11px; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .shelf-tab:hover { color: #fff; }
 .shelf-tab.active { color: var(--cyan); border-bottom-color: var(--cyan); }
@@ -938,9 +954,180 @@ a.ctrl-btn { text-decoration: none; display: inline-flex; align-items: center; }
 @media (max-width: 1260px) {
   .brand-text { display: none; }
 }
+
+/* Tablet & Compact Landscape (<= 1024px) */
+@media (max-width: 1024px) {
+  #topbar {
+    top: max(6px, env(safe-area-inset-top));
+    left: 8px;
+    right: 8px;
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding: 5px 7px;
+    overflow-x: visible;
+  }
+  .brand-cluster { flex: 1 1 auto; min-width: 0; }
+  #protocol-select { max-width: min(230px, 52vw); }
+  .quick-actions {
+    flex: 0 1 auto;
+    overflow-x: auto;
+    scrollbar-width: none;
+    max-width: 100%;
+  }
+  .quick-actions::-webkit-scrollbar { display: none; }
+  .telemetry-strip {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    padding: 3px 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .telemetry-strip::-webkit-scrollbar { display: none; }
+
+  /* Place Step Card & Graph cleanly below the actual 2-row topbar (zero overlap!) */
+  #step-card { top: var(--hud-top, 108px); width: 264px; }
+  #graph-panel { top: var(--hud-top, 108px); width: 256px; }
+  #update-banner { top: var(--hud-top, 108px); max-width: 94vw; font-size: 11px; }
+
+  /* Always-visible sticky action strip at the top of the bottom dock! */
+  #shelf-dock {
+    left: 8px;
+    right: 8px;
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .shelf-tabs {
+    flex-wrap: wrap;
+    padding: 5px 7px 0;
+    gap: 2px;
+    overflow-x: visible;
+  }
+  .shelf-tab-row {
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    justify-content: space-between;
+  }
+  .shelf-tab-row::-webkit-scrollbar { display: none; }
+  .tab-spacer { display: none; }
+  .dock-quick-ops {
+    order: -1;
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding-bottom: 5px;
+    margin-bottom: 3px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .shelf-tab { padding: 5px 8px; font-size: 11px; }
+  #selection-bar { bottom: var(--dock-clear, 190px); }
+  #credit-pill { bottom: var(--dock-clear, 184px); }
+}
+
+/* Smartphone Portrait & Narrow Screens (<= 767px) */
+@media (max-width: 767px) {
+  .btn-lbl, .tab-long { display: none; }
+  .pill-btn, .icon-btn { padding: 4.5px 6px; font-size: 12px; min-height: 29px; }
+  #protocol-select { max-width: 68vw; font-size: 10.8px; padding: 4px 5px; }
+
+  /* Full-width collapsible 1-line Coach Bar on phones so workbench gets ~68% of screen */
+  #step-card {
+    top: var(--hud-top, 114px);
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: 52dvh;
+    overflow-y: auto;
+  }
+  #step-card.collapsed {
+    max-height: none;
+    overflow: visible;
+    cursor: pointer;
+  }
+  #graph-panel {
+    top: calc(var(--hud-top, 114px) + 42px);
+    left: 8px;
+    right: 8px;
+    width: auto;
+    z-index: 24;
+  }
+
+  .dock-quick-ops { justify-content: space-between; }
+  .op-btn, .power-cta {
+    padding: 5.5px 7px;
+    font-size: 10.6px;
+    min-height: 31px;
+    flex: 1 1 auto;
+    text-align: center;
+  }
+  .shelf-tab { padding: 5px 6px; font-size: 10.6px; }
+  .shelf-pane { padding: 5px 7px; }
+  .item-card { min-width: 58px; padding: 4px 5px; }
+  .op-box { min-width: 210px; }
+  #selection-bar {
+    bottom: var(--dock-clear, 188px);
+    max-width: 96vw;
+    padding: 5px 7px;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+  #credit-pill { display: none; }
+
+  /* Mobile-friendly Modals */
+  .modal { padding: 8px; }
+  .modal-card, .compare-card, .shoppe-card, .report-card {
+    width: 100%;
+    max-height: 94dvh;
+  }
+  .modal-head { padding: 10px 12px; }
+  .modal-head h2 { font-size: 13.5px; }
+  .modal-body, .compare-body { padding: 9px 10px; }
+  .modal-foot { padding: 8px 10px; flex-wrap: wrap; justify-content: space-between; }
+  .cmp-select { max-width: 100%; flex: 1 1 180px; }
+  .cmp-grid-3, .cmp-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cmp-row select { padding: 5px 4px; font-size: 11px; }
+  .cmp-rig-preset { max-width: 155px; }
+}
+
+/* Smartphone Landscape (short screens <= 520px height) */
+@media (max-height: 520px) {
+  #topbar {
+    top: 4px;
+    left: 6px;
+    right: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 3px 6px;
+  }
+  .telemetry-strip { order: 0; width: auto; }
+  .btn-lbl { display: none; }
+  #step-card {
+    top: var(--hud-top, 44px);
+    left: 6px;
+    width: min(320px, 52vw);
+    max-height: calc(100dvh - 165px);
+    overflow-y: auto;
+  }
+  #graph-panel {
+    top: var(--hud-top, 44px);
+    right: 6px;
+    left: auto;
+    width: 240px;
+  }
+  #graph-canvas { height: 74px; }
+  #shelf-dock { left: 6px; right: 6px; bottom: 4px; }
+  .shelf-tabs { flex-wrap: nowrap; overflow-x: auto; padding: 3px 6px 0; }
+  .shelf-tab-row { width: auto; flex-shrink: 0; }
+  .dock-quick-ops { order: 0; width: auto; border-bottom: none; padding-bottom: 0; margin-bottom: 2px; flex-wrap: nowrap; }
+  .shelf-pane { padding: 4px 6px; }
+  .item-card { min-width: 50px; padding: 2.5px 4px; }
+  .ic-thumb { width: 22px; height: 22px; }
+  .ic-sub { display: none; }
+  #selection-bar { bottom: 114px; }
+  #credit-pill { display: none; }
+}
+
 @media (max-width: 820px) {
   .cmp-results-grid, .cmp-rigs-grid { grid-template-columns: 1fr; }
-}
-@media (max-width: 960px) {
-  #step-card { width: 255px; }
 }

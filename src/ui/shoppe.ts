@@ -265,6 +265,7 @@ export function syncShoppeBadge(basket: ShoppeBasket) {
   const btn = document.getElementById('btn-shoppe');
   if (!btn) return;
   const n = basket.totalItems();
-  btn.textContent = n > 0 ? `🛒 Basket (${n})` : '🛒 Basket';
+  btn.innerHTML =
+    n > 0 ? `🛒<span class="btn-lbl"> Basket</span> (${n})` : '🛒<span class="btn-lbl"> Basket</span>';
   btn.classList.toggle('has-items', n > 0);
 }

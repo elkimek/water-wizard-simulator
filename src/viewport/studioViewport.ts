@@ -102,16 +102,23 @@ export class StudioViewport {
   private vp = { w: 1280, h: 720, scale: 1, ox: 0, oy: 0 };
   private vignetteGrad: CanvasGradient | null = null;
   private userZoom = 1.0;
+  private panX = 0;
+  private panY = 0;
 
   public selectedItem: ItemKey | null = null;
   private mouse = { x: 930, y: 495 };
-  private dragMode: null | 'move' | 'wire' = null;
+  private dragMode: null | 'move' | 'wire' | 'pan' = null;
   private dragItem: ItemKey | null = null;
   private dragCurX = 930;
   private dragCurY = 495;
   private dragOffset = { x: 0, y: 0 };
   private dragStart = { x: 0, y: 0 };
   private dragMoved = false;
+  private panStartScreen = { x: 0, y: 0 };
+  private panOrigin = { x: 0, y: 0 };
+  private activePointers = new Map<number, { x: number; y: number }>();
+  private pinchStartDist = 0;
+  private pinchStartZoom = 1.0;
 
   private wireFrom: SocketId | null = null;
   private wireClickSource: SocketId | null = null;
@@ -203,19 +210,44 @@ export class StudioViewport {
     this.canvas.height = Math.round(h * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const topSafe = 54;
-    const botSafe = 154;
-    const availH = Math.max(300, h - topSafe - botSafe);
-    // Larger, roomier workbench framing (~22% more table space than before) + user zoom multiplier
-    const baseScale = Math.min(w / 1840, availH / 730, w / 1620);
+    const topEl = document.getElementById('topbar');
+    const dockEl = document.getElementById('shelf-dock');
+    const stepEl = document.getElementById('step-card');
+    const isPhonePortrait = w <= 767 && h > w;
+    const isShortLandscape = h <= 520;
+
+    let topSafe = topEl ? Math.max(48, Math.round(topEl.getBoundingClientRect().bottom + 6)) : 54;
+    const botSafe = dockEl ? Math.max(96, Math.round(h - dockEl.getBoundingClientRect().top + 6)) : 154;
+    // Publish dynamic HUD offsets so Step Card, Graph, Update Banner & Selection Bar NEVER collide with Topbar/Dock!
+    document.documentElement.style.setProperty('--hud-top', `${topSafe}px`);
+    document.documentElement.style.setProperty('--dock-clear', `${botSafe + 4}px`);
+    if (isPhonePortrait && stepEl && stepEl.classList.contains('collapsed')) {
+      topSafe = Math.max(topSafe, Math.round(stepEl.getBoundingClientRect().bottom + 6));
+    }
+    const availH = Math.max(150, h - topSafe - botSafe);
+
+    // Roomy framing on desktop + tighter, finger-friendly framing on portrait phones & short landscape
+    let baseScale: number;
+    if (isPhonePortrait) {
+      baseScale = Math.min(w / 1120, availH / 560);
+    } else if (isShortLandscape) {
+      baseScale = Math.min(w / 1460, availH / 520);
+    } else {
+      baseScale = Math.min(w / 1840, availH / 730, w / 1620);
+    }
     const scale = baseScale * this.userZoom;
-    const centerScreenY = topSafe + availH * 0.54;
+    const maxPanX = Math.max(140, w * 0.45);
+    const maxPanY = Math.max(80, availH * 0.35);
+    this.panX = Math.max(-maxPanX, Math.min(maxPanX, this.panX));
+    this.panY = Math.max(-maxPanY, Math.min(maxPanY, this.panY));
+
+    const centerScreenY = topSafe + availH * (isPhonePortrait ? 0.52 : 0.54);
     this.vp = {
       w,
       h,
       scale,
-      ox: w * 0.5 - 930 * scale,
-      oy: centerScreenY - 495 * scale,
+      ox: w * 0.5 - 930 * scale + this.panX,
+      oy: centerScreenY - 495 * scale + this.panY,
     };
     const vig = this.ctx.createRadialGradient(w * 0.5, h * 0.48, h * 0.25, w * 0.5, h * 0.5, w * 0.72);
     vig.addColorStop(0, 'rgba(0,0,0,0)');
@@ -224,9 +256,15 @@ export class StudioViewport {
   }
 
   public setZoom(nextZoom: number): number {
-    this.userZoom = Math.max(0.65, Math.min(1.5, Number(nextZoom.toFixed(2))));
+    this.userZoom = Math.max(0.65, Math.min(2.1, Number(nextZoom.toFixed(2))));
     this.resize();
     return this.userZoom;
+  }
+
+  public resetPan() {
+    this.panX = 0;
+    this.panY = 0;
+    this.resize();
   }
 
   public getZoom(): number {
@@ -434,23 +472,23 @@ export class StudioViewport {
     return best;
   }
 
-  private _findElectrodeBodyNear(lx: number, ly: number): 'A' | 'B' | null {
+  private _findElectrodeBodyNear(lx: number, ly: number, rx = 28, ry = 42): 'A' | 'B' | null {
     const v = this.view;
     if (!v) return null;
     if (v.vesselA.type && v.vesselA.electrode) {
       const a = this._getRigPos('vesselA');
       const ey = a.y - 118 - (1 - this.anim.dipA) * 58;
-      if (Math.abs(lx - a.x) < 28 && Math.abs(ly - ey) < 42) return 'A';
+      if (Math.abs(lx - a.x) < rx && Math.abs(ly - ey) < ry) return 'A';
     }
     if (v.vesselB.type && v.vesselB.electrode) {
       const b = this._getRigPos('vesselB');
       const ey = b.y - 118 - (1 - this.anim.dipB) * 58;
-      if (Math.abs(lx - b.x) < 28 && Math.abs(ly - ey) < 42) return 'B';
+      if (Math.abs(lx - b.x) < rx && Math.abs(ly - ey) < ry) return 'B';
     }
     return null;
   }
 
-  private _findWireMidNear(lx: number, ly: number): string | null {
+  private _findWireMidNear(lx: number, ly: number, radius = 22): string | null {
     const v = this.view;
     if (!v || !v.wires.length) return null;
     const socks = this._getSockets();
@@ -462,7 +500,7 @@ export class StudioViewport {
       const midX = (a.x + b.x) * 0.5;
       const sag = Math.min(125, 38 + Math.hypot(b.x - a.x, b.y - a.y) * 0.18) + (i % 2) * 18;
       const midY = (a.y + b.y) * 0.5 + sag * 0.5;
-      if (Math.hypot(lx - midX, ly - midY) < 22) return w.id;
+      if (Math.hypot(lx - midX, ly - midY) < radius) return w.id;
     }
     return null;
   }
@@ -516,13 +554,27 @@ export class StudioViewport {
     );
 
     el.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      // Two-finger pinch-to-zoom on touch screens
+      if (this.activePointers.size === 2) {
+        const pts = Array.from(this.activePointers.values());
+        this.pinchStartDist = Math.max(20, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        this.pinchStartZoom = this.userZoom;
+        this.dragMode = null;
+        this.dragItem = null;
+        this.wireFrom = null;
+        return;
+      }
+
+      const isTouch = e.pointerType === 'touch';
       const pt = this._screenToLogical(e.clientX, e.clientY);
       this.mouse = pt;
       this.dragStart = { ...pt };
       this.dragMoved = false;
 
-      const sock = this._findSocketNear(pt.x, pt.y, 36);
+      const sock = this._findSocketNear(pt.x, pt.y, isTouch ? 58 : 36);
       if (sock) {
         this.dragMode = 'wire';
         this.wireFrom = sock;
@@ -531,13 +583,13 @@ export class StudioViewport {
         return;
       }
 
-      const wireHit = this._findWireMidNear(pt.x, pt.y);
+      const wireHit = this._findWireMidNear(pt.x, pt.y, isTouch ? 36 : 22);
       if (wireHit) {
         this.cb.onAction({ type: 'disconnect_wire', wireId: wireHit });
         return;
       }
 
-      const elecBody = this._findElectrodeBodyNear(pt.x, pt.y);
+      const elecBody = this._findElectrodeBodyNear(pt.x, pt.y, isTouch ? 44 : 28, isTouch ? 54 : 42);
       if (elecBody) {
         this.cb.onAction({ type: 'toggle_dip_electrode', target: elecBody });
         return;
@@ -546,7 +598,8 @@ export class StudioViewport {
       const boxes = this._getHitboxes();
       for (let i = boxes.length - 1; i >= 0; i--) {
         const b = boxes[i];
-        if (Math.abs(pt.x - b.x) < b.rx && Math.abs(pt.y - b.y) < b.ry) {
+        const pad = isTouch ? 18 : 0;
+        if (Math.abs(pt.x - b.x) < b.rx + pad && Math.abs(pt.y - b.y) < b.ry + pad) {
           // Read TRUE current item position BEFORE setting dragMode/dragItem (fixes teleport bug!)
           const cur = this._getRigPos(b.key);
           this.dragCurX = cur.x;
@@ -559,6 +612,13 @@ export class StudioViewport {
         }
       }
 
+      // Dragging empty workbench mat on touch (or when zoomed) pans smoothly!
+      if (isTouch || this.userZoom > 1.02) {
+        this.dragMode = 'pan';
+        this.panStartScreen = { x: e.clientX, y: e.clientY };
+        this.panOrigin = { x: this.panX, y: this.panY };
+      }
+
       this.wireClickSource = null;
       if (this.selectedItem) {
         this.selectedItem = null;
@@ -567,10 +627,22 @@ export class StudioViewport {
     });
 
     window.addEventListener('pointermove', (e) => {
+      if (this.activePointers.has(e.pointerId)) {
+        this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (this.activePointers.size === 2 && this.pinchStartDist > 0) {
+        const pts = Array.from(this.activePointers.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        this.setZoom(this.pinchStartZoom * (dist / this.pinchStartDist));
+        return;
+      }
+
+      const isTouch = e.pointerType === 'touch';
       const pt = this._screenToLogical(e.clientX, e.clientY);
       this.mouse = pt;
 
       if (!this.dragMode) {
+        if (isTouch) return;
         this.hoveredSocket = this._findSocketNear(pt.x, pt.y, 34);
         this.hoveredWireId = this.hoveredSocket ? null : this._findWireMidNear(pt.x, pt.y);
         const elecBody = this.hoveredSocket ? null : this._findElectrodeBodyNear(pt.x, pt.y);
@@ -604,6 +676,18 @@ export class StudioViewport {
         return;
       }
 
+      if (this.dragMode === 'pan') {
+        const dx = e.clientX - this.panStartScreen.x;
+        const dy = e.clientY - this.panStartScreen.y;
+        if (Math.hypot(dx, dy) > 4) {
+          this.dragMoved = true;
+          this.panX = this.panOrigin.x + dx;
+          this.panY = this.panOrigin.y + dy;
+          this.resize();
+        }
+        return;
+      }
+
       if (Math.hypot(pt.x - this.dragStart.x, pt.y - this.dragStart.y) > 7) {
         this.dragMoved = true;
       }
@@ -619,12 +703,14 @@ export class StudioViewport {
 
       if (this.dragMode === 'wire' && this.wireFrom) {
         el.style.cursor = 'crosshair';
-        const cand = this._findSocketNear(pt.x, pt.y, 52);
+        const cand = this._findSocketNear(pt.x, pt.y, isTouch ? 74 : 52);
         this.wireSnap = cand && cand !== this.wireFrom ? cand : null;
       }
     });
 
-    window.addEventListener('pointerup', () => {
+    const endPointer = (e: PointerEvent) => {
+      this.activePointers.delete(e.pointerId);
+      if (this.activePointers.size < 2) this.pinchStartDist = 0;
       if (!this.dragMode) return;
 
       if (this.dragMode === 'wire' && this.wireFrom) {
@@ -669,7 +755,9 @@ export class StudioViewport {
       this.dragMode = null;
       this.dragItem = null;
       el.style.cursor = 'default';
-    });
+    };
+    window.addEventListener('pointerup', endPointer);
+    window.addEventListener('pointercancel', endPointer);
   }
 
   public render() {

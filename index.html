@@ -3,8 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#060b16">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Water Wizard Simulator — Photorealistic Electrostatic Studio</title>
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
 </head>
 <body>
   <canvas id="arena" aria-label="Photorealistic Water Wizard electrostatic workbench"></canvas>
@@ -37,17 +41,17 @@
     </div>
 
     <div class="quick-actions">
-      <button id="btn-shoppe" class="pill-btn shoppe-pill" title="Official Water Wizard Shoppe Basket (Supports Ngolo directly!)">🛒 Basket</button>
-      <button id="btn-compare" class="pill-btn gold-btn" title="A/B Experiment Compare Lab — race two setups side by side!">⚖️ Compare</button>
-      <button id="btn-undo" class="pill-btn" title="Undo Last Action (Ctrl+Z)" disabled>↩ Undo</button>
-      <button id="btn-graph" class="pill-btn active-cyan" title="Live Charging Curve & 1 µF Oscilloscope">📈 Graph</button>
-      <button id="btn-music" class="pill-btn active-cyan" title="Cycle Real Studio Soundtracks: Handpan (Sirenity) → Hang Solo (Idle Hands) → Crystal Sound Bath → Off">🥁 Handpan</button>
+      <button id="btn-shoppe" class="pill-btn shoppe-pill" title="Official Water Wizard Shoppe Basket (Supports Ngolo directly!)">🛒<span class="btn-lbl"> Basket</span></button>
+      <button id="btn-compare" class="pill-btn gold-btn" title="A/B Experiment Compare Lab — race two setups side by side!">⚖️<span class="btn-lbl"> Compare</span></button>
+      <button id="btn-undo" class="pill-btn" title="Undo Last Action (Ctrl+Z)" disabled>↩<span class="btn-lbl"> Undo</span></button>
+      <button id="btn-graph" class="pill-btn active-cyan" title="Live Charging Curve & 1 µF Oscilloscope">📈<span class="btn-lbl"> Graph</span></button>
+      <button id="btn-music" class="pill-btn active-cyan" title="Cycle Real Studio Soundtracks: Handpan (Sirenity) → Hang Solo (Idle Hands) → Crystal Sound Bath → Off">🥁<span class="btn-lbl"> Handpan</span></button>
       <button id="btn-sfx" class="pill-btn active-cyan" title="Sound Effects (M)">🔊</button>
       <button id="btn-labels" class="pill-btn active-cyan" title="Toggle Bench Labels">🏷</button>
-      <button id="btn-gloves" class="pill-btn" title="Dry Class-0 Electrical Gloves">🧤 Gloves</button>
-      <button id="btn-humidity" class="pill-btn active-cyan" title="Dry vs Humid Air">💧 Dry</button>
-      <button id="btn-grimoire" class="pill-btn gold-btn" title="Open wizard.talk Lab Guide">📖 Guide</button>
-      <button id="btn-zoom" class="pill-btn" title="Cycle Workbench Zoom (or Scroll Wheel)">🔍</button>
+      <button id="btn-gloves" class="pill-btn" title="Dry Class-0 Electrical Gloves">🧤<span class="btn-lbl"> Gloves</span></button>
+      <button id="btn-humidity" class="pill-btn active-cyan" title="Dry vs Humid Air">💧<span class="btn-lbl"> Dry</span></button>
+      <button id="btn-grimoire" class="pill-btn gold-btn" title="Open wizard.talk Lab Guide">📖<span class="btn-lbl"> Guide</span></button>
+      <button id="btn-zoom" class="pill-btn" title="Cycle Workbench Zoom / Reset Pan (or Pinch / Scroll)">🔍</button>
       <button id="btn-reset" class="icon-btn" title="Reset Bench">↺</button>
     </div>
   </header>
@@ -61,10 +65,12 @@
 
   <!-- Compact Guided Coach / Sandbox Diagnostics Card -->
   <aside id="step-card">
-    <div class="step-top">
+    <div class="step-top" id="step-top-bar">
       <span class="step-badge" id="step-badge">STEP 1 OF 11</span>
+      <span class="step-mini-title" id="step-mini-title" hidden>Place the 9V Battery</span>
       <div class="step-tools">
-        <button id="btn-collapse-step" class="mini-btn" title="Minimize">–</button>
+        <button id="btn-mini-assist" class="mini-btn gold-mini" title="Do This Step For Me" hidden>✨ Do</button>
+        <button id="btn-collapse-step" class="mini-btn" title="Minimize / Expand">–</button>
       </div>
     </div>
     <div class="step-progress"><div id="step-progress-fill"></div></div>
@@ -102,7 +108,7 @@
 
   <!-- Subtle Creator, Version Changelog & Open-Source Credit Badge -->
   <div id="credit-pill">
-    <button id="btn-changelog" class="credit-ver-btn" title="View What's New &amp; Release Changelog">v3.2</button>
+    <button id="btn-changelog" class="credit-ver-btn" title="View What's New &amp; Release Changelog">v3.3</button>
     <span class="credit-sep">·</span>
     <span>Made by <a href="https://x.com/ElkimXOC" target="_blank" rel="noopener noreferrer" title="Elkim on X (@ElkimXOC)">@ElkimXOC</a></span>
     <span class="credit-sep">·</span>
@@ -115,10 +121,12 @@
   <!-- Bottom Supply Shelf & Action Dock -->
   <section id="shelf-dock">
     <nav class="shelf-tabs">
-      <button class="shelf-tab active" data-tab="build">🧰 Supply Shelf (Drag or Click)</button>
-      <button class="shelf-tab" data-tab="operate">⚡ Wire &amp; Charge</button>
-      <button class="shelf-tab" data-tab="tests">🔬 Test &amp; Polarity</button>
-      <button class="shelf-tab" data-tab="preserve">🍾 Bottle, Use &amp; Bury CW</button>
+      <div class="shelf-tab-row">
+        <button class="shelf-tab active" data-tab="build">🧰 Supply Shelf<span class="tab-long"> (Drag or Click)</span></button>
+        <button class="shelf-tab" data-tab="operate">⚡ Wire &amp; Charge</button>
+        <button class="shelf-tab" data-tab="tests">🔬 Test<span class="tab-long"> &amp; Polarity</span></button>
+        <button class="shelf-tab" data-tab="preserve">🍾 Bottle<span class="tab-long">, Use &amp; Bury CW</span></button>
+      </div>
       <div class="tab-spacer"></div>
       <div class="dock-quick-ops">
         <button id="btn-quick-fast" class="op-btn" title="Toggle 60× Fast Charging" hidden>⏩ 60× Fast</button>
@@ -343,6 +351,14 @@
         <button id="btn-close-changelog" class="icon-btn">✕</button>
       </div>
       <div class="modal-body">
+        <div class="cl-release">
+          <div class="cl-head"><span class="cl-ver">v3.3.0</span> <span class="cl-date">2026-12-20 · Mobile &amp; Tablet Touch Optimization</span></div>
+          <ul>
+            <li><strong>Zero-Overlap Responsive UI:</strong> Smartphones &amp; tablets now get a compact 2-row top bar, an always-visible sticky action strip (<code>⚡ Turn Power ON</code>, <code>60× Fast</code>, <code>Elec A/B</code>, <code>Lift</code>), an auto-collapsing 1-line Coach Bar with quick <code>✨ Do</code> button, and auto-hidden graph (toggleable via <code>📈</code> without overlapping instructions).</li>
+            <li><strong>Touch-First Workbench:</strong> Added <code>touch-action: none</code>, two-finger pinch-to-zoom, 1-finger pan on empty mat, larger finger-friendly hitboxes on sockets/wires/electrodes, and dynamic portrait/landscape framing.</li>
+            <li><strong>Installable PWA Support:</strong> Added <code>manifest.webmanifest</code> so mobile &amp; tablet users can Add to Home Screen for full-screen standalone play.</li>
+          </ul>
+        </div>
         <div class="cl-release">
           <div class="cl-head"><span class="cl-ver">v3.2.0</span> <span class="cl-date">2026-12-20 · A/B Compare Lab &amp; GPU Resilience</span></div>
           <ul>

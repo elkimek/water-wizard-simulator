@@ -1,0 +1,19 @@
+{
+  "name": "Water Wizard Studio — Electrostatic Lab Simulator",
+  "short_name": "Water Wizard",
+  "description": "Photorealistic browser-based Water Wizard electrostatic laboratory simulator faithful to wizard.talk.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#060b16",
+  "theme_color": "#060b16",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

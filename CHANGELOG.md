@@ -2,6 +2,15 @@
 
 All notable changes to **Water Wizard Studio** are documented in this file.
 
+## [3.3.0] - 2026-12-20
+### Added
+- **Full Mobile & Tablet Touch Optimization (`index.html`, `src/styles.css`, `src/main.ts`, `src/viewport/studioViewport.ts`):**
+  - Clean 2-row responsive top bar on tablets & smartphones with icon-only mode on phones so all controls stay accessible without hunting.
+  - Always-visible sticky action strip (`⚡ Turn Power ON`, `60× Fast`, `Elec A/B`, `Lift`) at the top of the bottom dock on screens `<= 1024px`.
+  - Auto-collapsing 1-line Coach Bar on phones & short landscape screens (with quick `✨ Do` button and 1-tap expand) + auto-hidden Live Graph (mutual exclusion with Step Card on narrow phones so cards never overlap).
+  - Touch-first workbench canvas: `touch-action: none`, two-finger pinch-to-zoom, 1-finger pan on empty mat, finger-friendly socket/wire/electrode hitboxes, and dynamic safe-area portrait/landscape framing.
+  - Mobile-clean `⚖️ Compare`, `🛒 Basket`, and `📖 Guide` modals + installable PWA `public/manifest.webmanifest` for full-screen Home Screen play.
+
 ## [3.2.0] - 2026-12-20
 ### Added
 - **⚖️ A/B Experiment Compare Lab** (`src/core/compare.ts` + `src/ui/compareModal.ts`, inspired by *ihopethiswillfi* on [wizard.talk #762](https://wizard.talk/d/762-water-wizard-simulator)):

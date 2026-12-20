@@ -639,11 +639,16 @@ function syncUI() {
   vitEl.className = `m-val ${view.safety.vitality > 60 ? 'green' : view.safety.vitality > 30 ? 'gold' : 'red'}`;
 
   const gBtn = document.getElementById('btn-gloves')!;
-  gBtn.textContent = view.environment.glovesOn ? '🧤 Gloves: ON' : '🧤 Gloves';
+  gBtn.innerHTML = view.environment.glovesOn
+    ? '🧤<span class="btn-lbl"> Gloves: ON</span>'
+    : '🧤<span class="btn-lbl"> Gloves</span>';
   gBtn.className = `pill-btn ${view.environment.glovesOn ? 'active-cyan' : ''}`;
 
   const hBtn = document.getElementById('btn-humidity')!;
-  hBtn.textContent = view.environment.humidity === 'dry' ? '💧 Dry' : '🌫 Humid';
+  hBtn.innerHTML =
+    view.environment.humidity === 'dry'
+      ? '💧<span class="btn-lbl"> Dry</span>'
+      : '🌫<span class="btn-lbl"> Humid</span>';
   hBtn.className = `pill-btn ${view.environment.humidity === 'dry' ? 'active-cyan' : 'active-warn'}`;
 
   const undoBtn = document.getElementById('btn-undo') as HTMLButtonElement | null;
@@ -654,10 +659,13 @@ function syncUI() {
   if (!graphPanel.hidden) drawGraph(view);
 
   const assistBtn = document.getElementById('btn-step-assist') as HTMLButtonElement;
+  const miniTitle = document.getElementById('step-mini-title') as HTMLElement | null;
+  const miniAssist = document.getElementById('btn-mini-assist') as HTMLButtonElement | null;
   const autoBuildBtn = document.getElementById('btn-auto-build-rig') as HTMLButtonElement | null;
   const diodeCta = document.getElementById('btn-step-diode') as HTMLButtonElement;
   const sandboxRow = document.getElementById('sandbox-mode-row') as HTMLDivElement;
   const progFill = document.getElementById('step-progress-fill') as HTMLElement;
+  const stepCollapsed = Boolean(document.getElementById('step-body')?.hidden);
 
   if (step.isSandbox) {
     document.getElementById('step-badge')!.textContent = '★ FREE SANDBOX';
@@ -665,6 +673,11 @@ function syncUI() {
     document.getElementById('step-title')!.innerHTML = linkifyReferences(step.title);
     document.getElementById('step-instruction')!.innerHTML = linkifyReferences(step.instruction);
     document.getElementById('step-why-text')!.innerHTML = linkifyReferences(step.why);
+    if (miniTitle) {
+      miniTitle.textContent = step.title;
+      miniTitle.hidden = !stepCollapsed;
+    }
+    if (miniAssist) miniAssist.hidden = true;
     assistBtn.hidden = true;
     if (autoBuildBtn) autoBuildBtn.hidden = true;
     diodeCta.hidden = true;
@@ -682,6 +695,14 @@ function syncUI() {
     document.getElementById('step-title')!.innerHTML = linkifyReferences(step.title);
     document.getElementById('step-instruction')!.innerHTML = linkifyReferences(step.instruction);
     document.getElementById('step-why-text')!.innerHTML = linkifyReferences(step.why);
+    if (miniTitle) {
+      miniTitle.textContent = step.title;
+      miniTitle.hidden = !stepCollapsed;
+    }
+    if (miniAssist) {
+      miniAssist.hidden = !stepCollapsed;
+      miniAssist.textContent = step.complete ? '✨ Finish' : '✨ Do';
+    }
     assistBtn.hidden = false;
     if (autoBuildBtn) autoBuildBtn.hidden = Boolean(step.complete) || rigReady || hasProgress;
     diodeCta.hidden = !step.openDiodeModal;
@@ -1059,11 +1080,33 @@ document.getElementById('btn-gloves')!.addEventListener('click', () => dispatch(
 document.getElementById('btn-humidity')!.addEventListener('click', () => dispatch({ type: 'toggle_humidity' }));
 document.getElementById('btn-undo')?.addEventListener('click', undoLastAction);
 
+const setStepCardCollapsed = (collapsed: boolean) => {
+  const card = document.getElementById('step-card')!;
+  const body = document.getElementById('step-body')!;
+  const btn = document.getElementById('btn-collapse-step')!;
+  const miniTitle = document.getElementById('step-mini-title');
+  const miniAssist = document.getElementById('btn-mini-assist');
+  body.hidden = collapsed;
+  card.classList.toggle('collapsed', collapsed);
+  btn.textContent = collapsed ? '+' : '–';
+  if (miniTitle) miniTitle.hidden = !collapsed;
+  if (miniAssist) miniAssist.hidden = !collapsed || state.protocol === 'sandbox';
+  // On narrow phones, expanding the step card auto-hides the graph so they never overlap
+  if (!collapsed && window.innerWidth <= 767 && !graphPanel.hidden) {
+    graphPanel.hidden = true;
+    graphBtn?.classList.remove('active-cyan');
+  }
+  requestAnimationFrame(() => viewport.resize());
+};
+
 const graphBtn = document.getElementById('btn-graph');
 const toggleGraph = (forceShow?: boolean) => {
   const show = typeof forceShow === 'boolean' ? forceShow : Boolean(graphPanel.hidden);
   graphPanel.hidden = !show;
   graphBtn?.classList.toggle('active-cyan', show);
+  if (show && window.innerWidth <= 767) {
+    setStepCardCollapsed(true);
+  }
   if (show) drawGraph(engine.viewFor(state));
 };
 graphBtn?.addEventListener('click', () => toggleGraph());
@@ -1264,7 +1307,8 @@ const syncZoomLabel = () => {
 };
 zoomBtn?.addEventListener('click', () => {
   const cur = viewport.getZoom();
-  const next = cur > 1.15 ? 0.8 : cur < 0.9 ? 1.0 : 1.25;
+  const next = cur > 1.15 ? 0.85 : cur < 0.92 ? 1.0 : 1.25;
+  viewport.resetPan();
   viewport.setZoom(next);
   syncZoomLabel();
 });
@@ -1274,7 +1318,10 @@ document.getElementById('btn-music')!.addEventListener('click', (e) => {
   audio.ensure();
   const res = audio.cycleMusicMode();
   const b = e.currentTarget as HTMLElement;
-  b.textContent = res.label;
+  const parts = String(res.label || '🥁 Handpan').split(' ');
+  const icon = parts.shift() || '🎵';
+  const rest = parts.join(' ');
+  b.innerHTML = rest ? `${icon}<span class="btn-lbl"> ${rest}</span>` : icon;
   b.className = `pill-btn ${res.enabled ? 'active-cyan' : ''}`;
 });
 
@@ -1293,10 +1340,42 @@ document.getElementById('btn-labels')!.addEventListener('click', (e) => {
 });
 
 document.getElementById('btn-collapse-step')!.addEventListener('click', (e) => {
+  e.stopPropagation();
   const b = document.getElementById('step-body')!;
-  b.hidden = !b.hidden;
-  (e.currentTarget as HTMLElement).textContent = b.hidden ? '+' : '–';
+  setStepCardCollapsed(!b.hidden);
 });
+document.getElementById('btn-mini-assist')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  assistCurrentStep();
+});
+document.getElementById('step-top-bar')?.addEventListener('click', () => {
+  const b = document.getElementById('step-body')!;
+  if (b.hidden) setStepCardCollapsed(false);
+});
+
+// Auto-apply clean mobile / tablet layout defaults (zero overlap on phones & short landscape)
+let lastLayoutBucket: 'phone' | 'tablet' | 'desktop' | null = null;
+const applyResponsiveDefaults = () => {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const bucket: 'phone' | 'tablet' | 'desktop' =
+    w <= 767 || h <= 520 ? 'phone' : w < 960 ? 'tablet' : 'desktop';
+  if (bucket !== lastLayoutBucket) {
+    lastLayoutBucket = bucket;
+    if (bucket === 'phone') {
+      toggleGraph(false);
+      setStepCardCollapsed(true);
+    } else if (bucket === 'tablet') {
+      toggleGraph(false);
+      setStepCardCollapsed(false);
+    } else {
+      setStepCardCollapsed(false);
+    }
+  }
+  viewport.resize();
+};
+applyResponsiveDefaults();
+window.addEventListener('resize', applyResponsiveDefaults);
 
 document.getElementById('btn-grimoire')!.addEventListener('click', () => {
   document.getElementById('grimoire-modal')!.hidden = false;
