@@ -430,34 +430,36 @@
   <div id="compare-modal" class="modal" hidden>
     <div class="modal-card compare-card">
       <div class="modal-head">
-        <h2>⚖️ A/B Experiment Compare Lab — Change 1 Parameter &amp; Race</h2>
+        <h2>⚖️ A/B Experiment Compare — Side-by-Side Lab</h2>
         <button id="btn-close-compare" class="icon-btn">✕</button>
       </div>
       <div class="modal-body compare-body">
         <div class="cmp-toolbar">
-          <select id="cmp-battle-select" class="cmp-select" aria-label="Choose curated A/B battle"></select>
-          <select id="cmp-base-select" class="cmp-select" aria-label="Clone a base preset into both rigs"></select>
-          <select id="cmp-duration" class="cmp-select cmp-select-sm" aria-label="Race duration">
-            <option value="60">60 sec</option>
-            <option value="180" selected>3 min</option>
-            <option value="600">10 min</option>
-          </select>
-          <button id="btn-cmp-import" class="ctrl-btn" title="Clone your current main workbench into Rig A &amp; Rig B">📥 From Bench</button>
-          <button id="btn-cmp-sync" class="ctrl-btn" title="Copy Rig A settings into Rig B so you can change 1 variable">⇄ Sync B = A</button>
-          <button id="btn-cmp-play" class="ctrl-btn gold-cta">▶ Watch Live Race</button>
-          <button id="btn-cmp-instant" class="ctrl-btn accent-btn">⚡ Instant Result</button>
+          <label class="cmp-tb-label">
+            <span>Compare Example</span>
+            <select id="cmp-battle-select" class="cmp-select" aria-label="Choose ready-made comparison or start equal"></select>
+          </label>
+          <label class="cmp-tb-label">
+            <span>Duration</span>
+            <select id="cmp-duration" class="cmp-select cmp-select-sm" aria-label="Simulation duration">
+              <option value="60">60 sec</option>
+              <option value="180" selected>3 min</option>
+              <option value="600">10 min</option>
+            </select>
+          </label>
+          <button id="btn-cmp-play" class="ctrl-btn gold-cta" style="margin-left:auto">▶ Animate Race</button>
         </div>
 
         <div class="cmp-results-grid">
           <div class="cmp-chart-wrap">
             <div class="cmp-chart-head">
-              <span id="cmp-clock">Synced Sim Time: 03:00 / 03:00 · Y-axis: |BW µC/L|</span>
+              <span id="cmp-clock">Time: 03:00 / 03:00 · Blessed Water Charge</span>
               <div class="cmp-legend">
-                <span><i class="cmp-swatch cyan"></i>Rig A (Baseline)</span>
-                <span><i class="cmp-swatch gold"></i>Rig B (Variant)</span>
+                <span><i class="cmp-swatch cyan"></i>Rig A</span>
+                <span><i class="cmp-swatch gold"></i>Rig B</span>
               </div>
             </div>
-            <canvas id="cmp-chart" width="640" height="138"></canvas>
+            <canvas id="cmp-chart" width="640" height="134"></canvas>
           </div>
           <div id="cmp-verdict" class="cmp-verdict"></div>
         </div>
@@ -467,9 +469,10 @@
             <div class="cmp-rig-head">
               <span class="cmp-dot cyan"></span>
               <strong>RIG A · Baseline</strong>
-              <div id="cmp-stats-a" class="cmp-stats-inline"></div>
+              <select id="cmp-preset-a" class="cmp-rig-preset" aria-label="Load preset into Rig A"></select>
             </div>
-            <canvas id="cmp-preview-a" class="cmp-preview" width="460" height="92"></canvas>
+            <canvas id="cmp-preview-a" class="cmp-preview" width="460" height="88"></canvas>
+            <div id="cmp-stats-a" class="cmp-stats-bar"></div>
             <div id="cmp-form-a" class="cmp-form"></div>
           </section>
 
@@ -477,17 +480,18 @@
             <div class="cmp-rig-head">
               <span class="cmp-dot gold"></span>
               <strong>RIG B · Variant</strong>
-              <div id="cmp-stats-b" class="cmp-stats-inline"></div>
+              <select id="cmp-preset-b" class="cmp-rig-preset" aria-label="Load preset into Rig B"></select>
             </div>
-            <canvas id="cmp-preview-b" class="cmp-preview" width="460" height="92"></canvas>
+            <canvas id="cmp-preview-b" class="cmp-preview" width="460" height="88"></canvas>
+            <div id="cmp-stats-b" class="cmp-stats-bar"></div>
             <div id="cmp-form-b" class="cmp-form"></div>
           </section>
         </div>
       </div>
       <div class="modal-foot shoppe-foot">
         <div class="btn-row">
-          <button id="btn-cmp-load-a" class="ctrl-btn accent-btn">🔵 Load Rig A on Bench →</button>
-          <button id="btn-cmp-load-b" class="ctrl-btn gold-cta">🟡 Load Rig B on Bench →</button>
+          <button id="btn-cmp-load-a" class="ctrl-btn accent-btn">🔵 Put Rig A on Main Bench →</button>
+          <button id="btn-cmp-load-b" class="ctrl-btn gold-cta">🟡 Put Rig B on Main Bench →</button>
         </div>
         <button id="btn-cmp-close-foot" class="ctrl-btn finish-cta">Close</button>
       </div>

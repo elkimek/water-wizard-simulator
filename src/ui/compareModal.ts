@@ -188,25 +188,66 @@ export class CompareLabController {
   private _syncPlayButton() {
     const btn = document.getElementById('btn-cmp-play');
     if (!btn) return;
-    btn.textContent = this.running ? '⏸ Pause Race' : '▶ Watch Live Race';
+    btn.textContent = this.running ? '⏸ Pause Race' : '▶ Animate Race';
     btn.classList.toggle('active-cyan', this.running);
   }
 
   private _populateSelects() {
     const battleSel = document.getElementById('cmp-battle-select') as HTMLSelectElement | null;
     if (battleSel) {
-      battleSel.innerHTML = COMPARE_BATTLES.map(
-        (b) => `<option value="${b.id}">${b.label}</option>`
+      const battleOpts = COMPARE_BATTLES.map(
+        (b) => `<option value="battle:${b.id}">${b.label}</option>`
       ).join('');
+      const equalOpts = Object.entries(COMPARE_BASE_PRESETS)
+        .map(([k, p]) => `<option value="equal:${k}">Start Both Equal: ${p.label}</option>`)
+        .join('');
+      battleSel.innerHTML = `
+        <optgroup label="⚔️ Ready-Made A vs. B Comparisons">${battleOpts}</optgroup>
+        <optgroup label="🧪 Start Both Sides Equal (Test 1 Variable)">${equalOpts}<option value="equal:__bench__">Start Both Equal: Current Main Bench</option></optgroup>
+      `;
     }
-    const baseSel = document.getElementById('cmp-base-select') as HTMLSelectElement | null;
-    if (baseSel) {
-      baseSel.innerHTML =
-        `<option value="">Clone Base Preset…</option>` +
-        Object.entries(COMPARE_BASE_PRESETS)
-          .map(([k, p]) => `<option value="${k}">${p.label}</option>`)
-          .join('');
+
+    const baseOptsHtml = Object.entries(COMPARE_BASE_PRESETS)
+      .map(([k, p]) => `<option value="${k}">${p.label}</option>`)
+      .join('');
+
+    const presetA = document.getElementById('cmp-preset-a') as HTMLSelectElement | null;
+    if (presetA) {
+      presetA.innerHTML = `
+        <option value="">Load Preset into A…</option>
+        ${baseOptsHtml}
+        <option value="__bench__">📥 Copy Current Main Bench</option>
+        <option value="__copy_other__">⇄ Copy Rig B → Rig A</option>
+      `;
     }
+    const presetB = document.getElementById('cmp-preset-b') as HTMLSelectElement | null;
+    if (presetB) {
+      presetB.innerHTML = `
+        <option value="">Load Preset into B…</option>
+        <option value="__copy_other__">⇄ Reset B to Match Rig A</option>
+        ${baseOptsHtml}
+        <option value="__bench__">📥 Copy Current Main Bench</option>
+      `;
+    }
+  }
+
+  private _applySingleSidePreset(side: 'A' | 'B', val: string) {
+    if (!val) return;
+    this.stop();
+    let nextCfg: CompareRigConfig | null = null;
+    if (val === '__copy_other__') {
+      nextCfg = cloneCompareConfig(side === 'A' ? this.cfgB : this.cfgA);
+    } else if (val === '__bench__') {
+      nextCfg = extractCompareConfigFromWorld(this.hooks.getBenchState());
+    } else if (COMPARE_BASE_PRESETS[val]) {
+      nextCfg = cloneCompareConfig(COMPARE_BASE_PRESETS[val].config);
+    }
+    if (!nextCfg) return;
+    if (side === 'A') this.cfgA = nextCfg;
+    else this.cfgB = nextCfg;
+    this._resetRunners();
+    this._renderRigForms();
+    this.runInstant();
   }
 
   private _bindEvents() {
@@ -214,16 +255,30 @@ export class CompareLabController {
     document.getElementById('btn-cmp-close-foot')?.addEventListener('click', () => this.close());
 
     document.getElementById('cmp-battle-select')?.addEventListener('change', (e) => {
-      const id = (e.target as HTMLSelectElement).value;
+      const raw = (e.target as HTMLSelectElement).value;
       this.hooks.onSoundClick();
-      this.loadBattle(id, true);
+      if (raw.startsWith('battle:')) {
+        this.loadBattle(raw.slice(7), true);
+      } else if (raw === 'equal:__bench__') {
+        this.importFromBench();
+      } else if (raw.startsWith('equal:')) {
+        this.loadBasePreset(raw.slice(6));
+      }
     });
 
-    document.getElementById('cmp-base-select')?.addEventListener('change', (e) => {
+    document.getElementById('cmp-preset-a')?.addEventListener('change', (e) => {
       const sel = e.target as HTMLSelectElement;
       if (!sel.value) return;
       this.hooks.onSoundClick();
-      this.loadBasePreset(sel.value);
+      this._applySingleSidePreset('A', sel.value);
+      sel.value = '';
+    });
+
+    document.getElementById('cmp-preset-b')?.addEventListener('change', (e) => {
+      const sel = e.target as HTMLSelectElement;
+      if (!sel.value) return;
+      this.hooks.onSoundClick();
+      this._applySingleSidePreset('B', sel.value);
       sel.value = '';
     });
 
@@ -232,24 +287,9 @@ export class CompareLabController {
       this.runInstant();
     });
 
-    document.getElementById('btn-cmp-import')?.addEventListener('click', () => {
-      this.hooks.onSoundClick();
-      this.importFromBench();
-    });
-
-    document.getElementById('btn-cmp-sync')?.addEventListener('click', () => {
-      this.hooks.onSoundClick();
-      this.syncBtoA();
-    });
-
     document.getElementById('btn-cmp-play')?.addEventListener('click', () => {
       this.hooks.onSoundClick();
       this.startLiveRace();
-    });
-
-    document.getElementById('btn-cmp-instant')?.addEventListener('click', () => {
-      this.hooks.onSoundClick();
-      this.runInstant();
     });
 
     document.getElementById('btn-cmp-load-a')?.addEventListener('click', () => {
@@ -805,7 +845,8 @@ export class CompareLabController {
       const ss = String(cur % 60).padStart(2, '0');
       const dmm = Math.floor(this.durationSec / 60);
       const dss = String(this.durationSec % 60).padStart(2, '0');
-      clockEl.textContent = `Synced Sim Time: ${mm}:${ss} / ${dmm}:${dss} · Y-axis: |BW µC/L|`;
+      const unitLabel = maxY >= 1 ? 'µC/L' : 'nC/L';
+      clockEl.textContent = `Time: ${mm}:${ss} / ${dmm}:${dss} · Blessed Water (${unitLabel})`;
     }
   }
 
