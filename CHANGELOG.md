@@ -2,6 +2,23 @@
 
 All notable changes to **Water Wizard Studio** are documented in this file.
 
+## [3.5.0] - 2026-12-21
+### Added
+- **🧪 Potions Pack — Charging Non-Water Beverages (`#209`, `#363`, `#71`, `#487`, `#246`):**
+  - Added 5 new liquids across the Supply Shelf (`3b. Potions`), Vessel Selection Bar dropdown, `⚖️ Compare` Lab, and `🧲 E-Field` Lab: **Raw Milk**, **Pasteurized Milk**, **Fresh Orange Juice**, **Hot Tea**, and **Hot Coffee**.
+  - **Realistic Beverage Electrochemistry (`src/core/catalog.ts`, `src/core/physics.ts`):**
+    - Chemical buffering (casein/citrate in milk, citric acid in OJ, tannins/chlorogenic acid in tea & coffee) means low-voltage 9V barely moves milk while 1.5–20 kV HV punches cleanly past the buffer.
+    - Acidic & mineral-rich liquids multiply non-noble metal leaching (`×1.6–2.6`) on stainless steel spoons and copper wires, rewarding 99.95% Platinum or BDD.
+    - Rising steam from Hot Tea & Coffee feeds humid-rim moisture directly into the 2D Poisson E-Field solver and charging loop (causing ~85% rim leakage / flashover unless insulated with a dry Folded Sleeve).
+  - **Diagnostic Taste / Sensory Check (`src/core/physics.ts`, `src/main.ts`):**
+    - Adapts the Taste Check button in **Test & Polarity** to whatever beverage is in Vessel A and reports *why* an experiment came out flat (under-buffered / steam rim leak), metallic (electrode leaching), sour/curdled (inverted `+` polarity), or smoothly shifted (cleanly past buffer).
+  - **Custom Container-Matched Liquid Visuals (`src/viewport/studioViewport.ts`):**
+    - Distinct colors, opacity, citrus pulp flecks, coffee crema, rising steam wisps, and mango-gold shift on charged OJ — contoured cleanly inside bare & foiled glass beakers (with outer-glass mL markings) and bare/foiled ziplock plastic bags.
+  - **4 New Potions A/B Battles in `⚖️ Compare` (`src/core/compare.ts`):** Raw Milk 9V vs 1.5 kV, Raw vs Pasteurized Milk, Orange Juice Spoon vs Platinum, and Hot Tea Bare Foil vs Folded Sleeve.
+
+### Fixed
+- **Dark-Mode `<select>` Dropdown Contrast (`src/styles.css`):** Added `color-scheme: dark`, dark native `<option>` styling, and solid high-contrast active styling on `.sel-potion-select` across all browsers/OS themes.
+
 ## [3.4.0] - 2026-12-21
 ### Added
 - **🧲 2D Axisymmetric Electrostatic Poisson/Laplace Solver & E-Field Lab** (`src/core/poissonSolver.ts`, `src/ui/efieldModal.ts`):

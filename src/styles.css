@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg: #060b16;
   --panel: rgba(10, 17, 32, 0.86);
   --border: rgba(0, 209, 255, 0.25);
@@ -14,6 +15,12 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
+select { color-scheme: dark; }
+select option,
+select optgroup {
+  background-color: #0b1324;
+  color: #eaf2fc;
+}
 
 html, body {
   width: 100%;
@@ -582,6 +589,26 @@ html, body {
   flex-wrap: wrap;
 }
 .sel-seg .ctrl-btn { padding: 4px 8px; font-size: 10.6px; }
+.sel-potion-select {
+  background-color: #0d182d;
+  color: #f1f5f9;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-size: 10.6px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sel-potion-select:hover,
+.sel-potion-select:focus {
+  border-color: var(--cyan);
+  outline: none;
+}
+.sel-potion-select.active {
+  border-color: #facc15;
+  color: #fde047;
+  background-color: #1c1910;
+}
 .sel-x { padding: 4px 6.5px !important; opacity: 0.82; }
 .sel-x:hover { opacity: 1; }
 .sel-slider {

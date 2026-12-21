@@ -10,7 +10,15 @@ export type ProtocolId =
 export type ModeId = 'classic' | 'hypercharge';
 export type PowerId = 'battery_9v' | 'zapper' | 'super_zapper';
 export type VesselId = 'plastic_bag' | 'thin_beaker' | 'thick_glass';
-export type WaterId = 'distilled' | 'co2_distilled' | 'tap';
+export type WaterId =
+  | 'distilled'
+  | 'co2_distilled'
+  | 'tap'
+  | 'raw_milk'
+  | 'pasteurized_milk'
+  | 'orange_juice'
+  | 'tea'
+  | 'coffee';
 export type ElectrodeId = 'spoon' | 'copper' | 'platinum' | 'bdd';
 export type IonSpecies = 'neutral' | 'OH-' | 'HCOO-' | 'H+';
 export type WireColor = 'black' | 'red' | 'green';
@@ -73,12 +81,35 @@ export interface ElectrodeSpec {
   shoppePrice: number;
 }
 
+export interface WaterVisual {
+  top: string;
+  mid: string;
+  bottom: string;
+  meniscus: string;
+  labelColor: string;
+  opacity: number;
+  pulp?: boolean;
+  steam?: boolean;
+  crema?: boolean;
+}
+
 export interface WaterSpec {
   id: WaterId;
   name: string;
+  shortName: string;
   basePurity: number;
   hasCo2: boolean;
   hasFluorideRisk: boolean;
+  isPotion: boolean;
+  pH: number;
+  /** Buffering / acid-neutralization threshold (µC/L) before free negative charge rises strongly */
+  bufferUcL: number;
+  /** Mineral/acid conductivity multiplier on non-noble electrode leaching (spoon/copper) */
+  leachMultiplier: number;
+  /** Steaming hot liquid condenses moisture onto bare glass rims (HV rim hazard!) */
+  isHotSteam: boolean;
+  note: string;
+  visual: WaterVisual;
 }
 
 export interface VesselState {

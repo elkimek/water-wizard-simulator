@@ -5,6 +5,7 @@
  * volumetric clipped water glow, CO₂ micro-bubbles, candle flame deflection, and HV arc effects.
  */
 
+import { WATER_SPECS } from '../core/catalog.ts';
 import type { GuidedStep, ItemKey, LabAction, LabView, SocketId, WireColor } from '../core/types.ts';
 
 export const SOCKET_META: Record<
@@ -1136,73 +1137,382 @@ export class StudioViewport {
       charge > 0.5 ? '#ff3b5c' : vState.ionSpecies === 'HCOO-' ? '#10f5c4' : charge < -0.5 ? '#00d1ff' : null;
     this._drawSprite(ctx, spriteKey, pos.x, vy, isThick ? 168 : isBag ? 162 : 158, 196, glowCol, glowCol ? 22 : 0);
 
-    // Liquid glow, meniscus & CO2 bubbles strictly inside visible clear water window
+    // Liquid body (water OR opaque/tinted potions: Milk, OJ, Tea, Coffee), meniscus, bubbles & rising steam
     if (vState.waterType) {
-      ctx.save();
+      const wSpec = WATER_SPECS[vState.waterType];
+      const vis = wSpec.visual;
       const liqX = pos.x + (isBag ? 0 : 4);
-      const liqW = isBag ? 96 : isThick ? 92 : 88;
-      const liqTop = vy - (isBag ? 6 : 26);
-      const liqH = isSeatedInFoil ? (isBag ? 26 : 34) : isBag ? 76 : 92;
+      const liqW = isBag ? 94 : isThick ? 92 : 88;
+      const liqTop = vy - (isBag ? 4 : 25);
+      const liqH = isSeatedInFoil ? (isBag ? 26 : 36) : isBag ? 78 : 96;
+      const menY = wSpec.isPotion
+        ? isBag
+          ? vy + 0.5 + Math.sin(this.elapsed * 2.6) * 0.7
+          : vy - 27 + Math.sin(this.elapsed * 2.6) * 0.7
+        : liqTop + 7 + Math.sin(this.elapsed * 3) * 1.0;
 
-      ctx.beginPath();
-      ctx.ellipse(liqX, liqTop + liqH * 0.5, liqW * 0.5, liqH * 0.52, 0, 0, Math.PI * 2);
-      ctx.clip();
+      ctx.save();
+      if (wSpec.isPotion) {
+        // Warm mango-gold brightness shift on charged Orange Juice (#71)
+        const ojMangoShift =
+          vState.waterType === 'orange_juice' && Math.abs(charge) > wSpec.bufferUcL;
+        const rimHighlight =
+          charge > 0.5
+            ? '#ff758f'
+            : charge < -0.5
+            ? vState.ionSpecies === 'HCOO-'
+              ? '#5eead4'
+              : '#7dd3fc'
+            : 'rgba(255, 255, 255, 0.65)';
 
-      const liqGrad = ctx.createLinearGradient(liqX, liqTop, liqX, liqTop + liqH);
-      if (charge > 0.5) {
-        liqGrad.addColorStop(0, 'rgba(255, 77, 109, 0.36)');
-        liqGrad.addColorStop(1, 'rgba(217, 4, 41, 0.54)');
-      } else if (vState.ionSpecies === 'HCOO-') {
-        liqGrad.addColorStop(0, 'rgba(16, 245, 196, 0.38)');
-        liqGrad.addColorStop(1, 'rgba(5, 150, 105, 0.54)');
-      } else if (charge < -0.5) {
-        liqGrad.addColorStop(0, 'rgba(0, 209, 255, 0.36)');
-        liqGrad.addColorStop(1, 'rgba(2, 132, 199, 0.52)');
-      } else {
-        liqGrad.addColorStop(0, 'rgba(147, 215, 255, 0.14)');
-        liqGrad.addColorStop(1, 'rgba(56, 189, 248, 0.18)');
-      }
-      ctx.fillStyle = liqGrad;
-      ctx.fillRect(liqX - liqW * 0.6, liqTop - 6, liqW * 1.2, liqH + 12);
+        if (isBag && isSeatedInFoil) {
+          // Foiled / sleeved ziplock bag: foil wraps all the way up to the liquid surface,
+          // so render ONLY the organic tilted liquid pool nested cleanly INSIDE the crinkled foil collar!
+          const poolCx = pos.x + 2.5;
+          const poolCy = menY;
+          const poolRx = 58.5;
+          const poolRy = 12.2;
+          const poolRot = -0.082;
 
-      if (vState.waterType === 'co2_distilled') {
-        ctx.fillStyle = 'rgba(224, 255, 250, 0.88)';
-        for (let b = 0; b < 12; b++) {
-          const bx = liqX - liqW * 0.34 + ((b * 19) % Math.floor(liqW * 0.68));
-          const by = liqTop + liqH - 2 - ((this.elapsed * 32 + b * 13) % Math.max(14, liqH - 4));
+          ctx.save();
+          ctx.translate(poolCx, poolCy);
+          ctx.rotate(poolRot);
+
           ctx.beginPath();
-          ctx.arc(bx, by, 1.5 + (b % 2) * 0.7, 0, Math.PI * 2);
+          ctx.ellipse(0, 0, poolRx, poolRy, 0, 0, Math.PI * 2);
+          const poolGrad = ctx.createRadialGradient(-12, -3, 6, 0, 2, poolRx * 1.05);
+          poolGrad.addColorStop(0, ojMangoShift ? '#fde047' : vis.meniscus);
+          poolGrad.addColorStop(0.55, ojMangoShift ? '#fbbf24' : vis.top);
+          poolGrad.addColorStop(1, ojMangoShift ? '#d97706' : vis.mid);
+          ctx.globalAlpha = Math.min(0.95, vis.opacity + 0.04);
+          ctx.fillStyle = poolGrad;
           ctx.fill();
+
+          // Clip inside pool surface for pulp flecks, charge tint, inner shadow & plastic sheen
+          ctx.save();
+          ctx.clip();
+          if (vis.pulp) {
+            ctx.globalAlpha = 0.55;
+            ctx.fillStyle = '#fef08a';
+            for (let p = 0; p < 14; p++) {
+              const px = -poolRx * 0.78 + ((p * 19) % Math.floor(poolRx * 1.56));
+              const py = -poolRy * 0.55 + ((p * 7 + this.elapsed * 2) % Math.floor(poolRy * 1.1));
+              ctx.beginPath();
+              ctx.ellipse(px, py, 2.2, 0.9, (p % 4) * 0.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          if (Math.abs(charge) > 1) {
+            ctx.globalAlpha = Math.min(0.32, 0.1 + Math.log10(1 + Math.abs(charge)) * 0.06);
+            ctx.fillStyle = charge > 0 ? '#ff3b5c' : vState.ionSpecies === 'HCOO-' ? '#10f5c4' : '#00d1ff';
+            ctx.fillRect(-poolRx, -poolRy, poolRx * 2, poolRy * 2);
+          }
+          // Subtle back-rim depth shadow & plastic film sheen across the pool
+          const depthGrad = ctx.createLinearGradient(0, -poolRy, 0, poolRy);
+          depthGrad.addColorStop(0, 'rgba(0, 0, 0, 0.24)');
+          depthGrad.addColorStop(0.35, 'rgba(255, 255, 255, 0.14)');
+          depthGrad.addColorStop(0.75, 'rgba(255, 255, 255, 0.02)');
+          depthGrad.addColorStop(1, 'rgba(0, 0, 0, 0.18)');
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = depthGrad;
+          ctx.fillRect(-poolRx, -poolRy, poolRx * 2, poolRy * 2);
+
+          // Diagonal translucent ziplock-film reflection glints over the liquid surface
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+          ctx.beginPath();
+          ctx.ellipse(-24, 1, 14, 3.2, -0.35, 0, Math.PI * 2);
+          ctx.ellipse(22, -2, 16, 2.8, 0.28, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // Soft meniscus edge & front foil-lip tuck highlight
+          ctx.globalAlpha = 0.65;
+          ctx.strokeStyle = rimHighlight;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, poolRx, poolRy, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.globalAlpha = 0.72;
+          ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.ellipse(0, 0.8, poolRx, poolRy, 0, 0.12, Math.PI - 0.12);
+          ctx.stroke();
+          ctx.restore();
+        } else if (isBag) {
+          // Unfoiled / lifted translucent ziplock bag: soft organic lower pouch contoured to plastic_bag.webp!
+          const poolCx = pos.x + 2.5;
+          const poolCy = menY;
+          const poolRx = 56.5;
+          const poolRy = 11.2;
+          const poolRot = -0.082;
+
+          ctx.beginPath();
+          ctx.moveTo(pos.x - 53, poolCy + 5);
+          ctx.bezierCurveTo(pos.x - 58, poolCy + 34, pos.x - 63, poolCy + 64, pos.x - 58, vy + 83);
+          ctx.quadraticCurveTo(pos.x - 28, vy + 88, pos.x + 6, vy + 79);
+          ctx.quadraticCurveTo(pos.x + 42, vy + 71, pos.x + 61, vy + 61);
+          ctx.bezierCurveTo(pos.x + 64, poolCy + 35, pos.x + 62, poolCy + 14, pos.x + 58, poolCy - 4);
+          ctx.ellipse(poolCx, poolCy, poolRx, poolRy, poolRot, 0, Math.PI, true);
+          ctx.closePath();
+
+          const bagGrad = ctx.createLinearGradient(pos.x - 58, poolCy, pos.x + 60, vy + 82);
+          bagGrad.addColorStop(0, ojMangoShift ? '#fbbf24' : vis.top);
+          bagGrad.addColorStop(0.55, ojMangoShift ? '#f59e0b' : vis.mid);
+          bagGrad.addColorStop(1, vis.bottom);
+          ctx.globalAlpha = Math.max(0.76, vis.opacity * 0.9);
+          ctx.fillStyle = bagGrad;
+          ctx.fill();
+
+          // Clip inside pouch for pulp, charge glow, soft bag shadows & plastic creases
+          ctx.save();
+          ctx.clip();
+          if (vis.pulp) {
+            ctx.globalAlpha = 0.48;
+            ctx.fillStyle = '#fef08a';
+            for (let p = 0; p < 20; p++) {
+              const px = pos.x - 48 + ((p * 23) % 98);
+              const py = poolCy + 10 + ((p * 17 + this.elapsed * 4) % 62);
+              ctx.beginPath();
+              ctx.ellipse(px, py, 2.3, 1.1, (p % 5) * 0.4, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          if (Math.abs(charge) > 1) {
+            ctx.globalAlpha = Math.min(0.32, 0.1 + Math.log10(1 + Math.abs(charge)) * 0.06);
+            ctx.fillStyle = charge > 0 ? '#ff3b5c' : vState.ionSpecies === 'HCOO-' ? '#10f5c4' : '#00d1ff';
+            ctx.fillRect(pos.x - 68, poolCy - 18, 136, 114);
+          }
+          // Soft translucent plastic bag shading & diagonal plastic-wrap folds so bag visibly encloses liquid
+          const sideShade = ctx.createLinearGradient(pos.x - 60, poolCy, pos.x + 62, poolCy);
+          sideShade.addColorStop(0, 'rgba(255,255,255,0.28)');
+          sideShade.addColorStop(0.12, 'rgba(0,0,0,0.14)');
+          sideShade.addColorStop(0.45, 'rgba(255,255,255,0.06)');
+          sideShade.addColorStop(0.82, 'rgba(0,0,0,0.14)');
+          sideShade.addColorStop(0.95, 'rgba(255,255,255,0.32)');
+          sideShade.addColorStop(1, 'rgba(0,0,0,0.16)');
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = sideShade;
+          ctx.fillRect(pos.x - 68, poolCy - 18, 136, 114);
+
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(pos.x - 42, poolCy + 16);
+          ctx.quadraticCurveTo(pos.x - 14, poolCy + 42, pos.x - 36, vy + 76);
+          ctx.moveTo(pos.x + 28, poolCy + 10);
+          ctx.quadraticCurveTo(pos.x + 8, poolCy + 44, pos.x + 36, vy + 64);
+          ctx.stroke();
+          ctx.restore();
+
+          // Glossy tilted top meniscus inside the ziplock bag
+          ctx.save();
+          ctx.translate(poolCx, poolCy);
+          ctx.rotate(poolRot);
+          ctx.globalAlpha = vis.crema ? 0.94 : 0.9;
+          ctx.fillStyle = ojMangoShift ? '#fde047' : vis.meniscus;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, poolRx, poolRy, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 0.72;
+          ctx.strokeStyle = rimHighlight;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          // Wall-to-wall cylindrical interior fill matched to EXACT borosilicate beaker & foil-collar geometry!
+          const bx = pos.x + 5;
+          const halfW = isThick ? 59 : 57;
+          const menRy = 17.5;
+          // Foil wraps up to vy-18 on left/right sides and curves down to vy+7 at front center;
+          // unfoiled glass descends to rounded borosilicate bottom at vy+66 (curved to vy+83).
+          const botSideY = isSeatedInFoil ? vy - 18 : vy + 66;
+          const botRx = isSeatedInFoil ? halfW : halfW * 0.94;
+          const botRy = isSeatedInFoil ? 25 : 17.5;
+          const fillH = Math.max(22, botSideY + botRy - (menY - menRy));
+
+          ctx.beginPath();
+          ctx.moveTo(bx - halfW, menY);
+          ctx.lineTo(bx - botRx, botSideY);
+          ctx.ellipse(bx, botSideY, botRx, botRy, 0, Math.PI, 0, true);
+          ctx.lineTo(bx + halfW, menY);
+          ctx.ellipse(bx, menY, halfW, menRy, 0, 0, Math.PI, true);
+          ctx.closePath();
+
+          const bodyGrad = ctx.createLinearGradient(bx - halfW, menY, bx + halfW, botSideY + botRy);
+          bodyGrad.addColorStop(0, ojMangoShift ? '#fbbf24' : vis.top);
+          bodyGrad.addColorStop(0.55, ojMangoShift ? '#f59e0b' : vis.mid);
+          bodyGrad.addColorStop(1, vis.bottom);
+          ctx.globalAlpha = vis.opacity;
+          ctx.fillStyle = bodyGrad;
+          ctx.fill();
+
+          // Clip inside liquid body for citrus pulp flecks, charge tint, and realistic cylindrical glass shading
+          ctx.save();
+          ctx.clip();
+          if (vis.pulp) {
+            ctx.globalAlpha = 0.52;
+            ctx.fillStyle = '#fef08a';
+            for (let p = 0; p < 18; p++) {
+              const px = bx - halfW * 0.82 + ((p * 23) % Math.floor(halfW * 1.64));
+              const py = menY + 4 + ((p * 17 + this.elapsed * 4) % Math.max(14, fillH - 12));
+              ctx.beginPath();
+              ctx.ellipse(px, py, 2.3, 1.1, (p % 5) * 0.4, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          if (Math.abs(charge) > 1) {
+            ctx.globalAlpha = Math.min(0.32, 0.1 + Math.log10(1 + Math.abs(charge)) * 0.06);
+            ctx.fillStyle = charge > 0 ? '#ff3b5c' : vState.ionSpecies === 'HCOO-' ? '#10f5c4' : '#00d1ff';
+            ctx.fillRect(bx - halfW, menY - menRy, halfW * 2, fillH + 8);
+          }
+          // Cylindrical glass curvature shading & vertical specular highlight
+          const glassHi = ctx.createLinearGradient(bx - halfW, menY, bx + halfW, menY);
+          glassHi.addColorStop(0, 'rgba(0,0,0,0.22)');
+          glassHi.addColorStop(0.11, 'rgba(255,255,255,0.34)');
+          glassHi.addColorStop(0.24, 'rgba(255,255,255,0.03)');
+          glassHi.addColorStop(0.82, 'rgba(0,0,0,0.12)');
+          glassHi.addColorStop(0.93, 'rgba(255,255,255,0.24)');
+          glassHi.addColorStop(1, 'rgba(0,0,0,0.22)');
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = glassHi;
+          ctx.fillRect(bx - halfW, menY - menRy, halfW * 2, fillH + 8);
+          ctx.restore();
+
+          // Glossy top surface / crema meniscus ellipse
+          ctx.globalAlpha = vis.crema ? 0.94 : 0.92;
+          ctx.fillStyle = ojMangoShift ? '#fde047' : vis.meniscus;
+          ctx.beginPath();
+          ctx.ellipse(bx, menY, halfW, menRy, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Subtle meniscus rim highlight
+          ctx.globalAlpha = 0.7;
+          ctx.strokeStyle = rimHighlight;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          // Crisp silver foil-lip tuck highlight on foiled beakers + subtle outer-glass mL scale marks
+          if (isSeatedInFoil) {
+            ctx.globalAlpha = 0.72;
+            ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.ellipse(bx, botSideY, botRx, botRy, 0, 0.08, Math.PI - 0.08);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 0.62;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+          ctx.lineWidth = 1.1;
+          ctx.font = '600 9px Inter, system-ui, sans-serif';
+          ctx.textAlign = 'left';
+          const tickX = bx + 11;
+          const marks = isSeatedInFoil
+            ? [{ y: vy - 18, l: '500 ml' }, { y: vy + 2, l: '400' }]
+            : [
+                { y: vy - 18, l: '500 ml' },
+                { y: vy + 2, l: '400' },
+                { y: vy + 22, l: '300' },
+                { y: vy + 42, l: '200' },
+                { y: vy + 62, l: '100' },
+              ];
+          ctx.beginPath();
+          ctx.moveTo(tickX, marks[0].y);
+          ctx.lineTo(tickX, marks[marks.length - 1].y);
+          for (const mk of marks) {
+            ctx.moveTo(tickX, mk.y);
+            ctx.lineTo(tickX + 10, mk.y);
+            ctx.fillText(mk.l, tickX + 13, mk.y + 3);
+          }
+          ctx.stroke();
+        }
+      } else {
+        // Clear water (Distilled, CO2, Tap) — preserves original translucent crystal-glass look!
+        ctx.beginPath();
+        ctx.ellipse(liqX, liqTop + liqH * 0.5, liqW * 0.5, liqH * 0.52, 0, 0, Math.PI * 2);
+        ctx.clip();
+
+        const liqGrad = ctx.createLinearGradient(liqX, liqTop, liqX, liqTop + liqH);
+        if (charge > 0.5) {
+          liqGrad.addColorStop(0, 'rgba(255, 77, 109, 0.36)');
+          liqGrad.addColorStop(1, 'rgba(217, 4, 41, 0.54)');
+        } else if (vState.ionSpecies === 'HCOO-') {
+          liqGrad.addColorStop(0, 'rgba(16, 245, 196, 0.38)');
+          liqGrad.addColorStop(1, 'rgba(5, 150, 105, 0.54)');
+        } else if (charge < -0.5) {
+          liqGrad.addColorStop(0, 'rgba(0, 209, 255, 0.36)');
+          liqGrad.addColorStop(1, 'rgba(2, 132, 199, 0.52)');
+        } else {
+          liqGrad.addColorStop(0, 'rgba(147, 215, 255, 0.14)');
+          liqGrad.addColorStop(1, 'rgba(56, 189, 248, 0.18)');
+        }
+        ctx.fillStyle = liqGrad;
+        ctx.fillRect(liqX - liqW * 0.6, liqTop - 6, liqW * 1.2, liqH + 12);
+
+        if (vState.waterType === 'co2_distilled') {
+          ctx.fillStyle = 'rgba(224, 255, 250, 0.88)';
+          for (let b = 0; b < 12; b++) {
+            const bx = liqX - liqW * 0.34 + ((b * 19) % Math.floor(liqW * 0.68));
+            const by = liqTop + liqH - 2 - ((this.elapsed * 32 + b * 13) % Math.max(14, liqH - 4));
+            ctx.beginPath();
+            ctx.arc(bx, by, 1.5 + (b % 2) * 0.7, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
       }
       ctx.restore();
 
-      ctx.save();
-      ctx.strokeStyle =
-        charge > 0.5
-          ? 'rgba(255, 117, 143, 0.82)'
-          : vState.ionSpecies === 'HCOO-'
-          ? 'rgba(94, 234, 212, 0.85)'
-          : charge < -0.5
-          ? 'rgba(125, 211, 252, 0.85)'
-          : 'rgba(186, 230, 253, 0.45)';
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.ellipse(liqX, liqTop + 6 + Math.sin(this.elapsed * 3) * 1.1, liqW * 0.46, 11, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      // Animated rising steam wisps above Hot Tea & Coffee!
+      if (vis.steam) {
+        ctx.save();
+        for (let s = 0; s < 4; s++) {
+          const phase = (this.elapsed * 0.68 + s * 0.25) % 1;
+          const sx = liqX + (s - 1.5) * 18 + Math.sin(this.elapsed * 2.2 + s * 1.9) * 8;
+          const sy = menY - 14 - phase * 74;
+          ctx.strokeStyle = `rgba(232, 245, 255, ${((1 - phase) * 0.62).toFixed(2)})`;
+          ctx.lineWidth = 4.6 - phase * 2.2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(sx, sy + 18);
+          ctx.quadraticCurveTo(sx + Math.sin(this.elapsed * 2.8 + s) * 10, sy + 4, sx - 4, sy - 12);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      if (!wSpec.isPotion) {
+        ctx.save();
+        ctx.strokeStyle =
+          charge > 0.5
+            ? 'rgba(255, 117, 143, 0.82)'
+            : vState.ionSpecies === 'HCOO-'
+            ? 'rgba(94, 234, 212, 0.85)'
+            : charge < -0.5
+            ? 'rgba(125, 211, 252, 0.85)'
+            : 'rgba(186, 230, 253, 0.45)';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.ellipse(liqX, menY, liqW * 0.46, 10.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       if (key === 'A' && this.anim.spinAnim > 0.02) {
+        ctx.save();
         ctx.strokeStyle = charge > 0 ? '#ff3b5c' : '#00d1ff';
         ctx.globalAlpha = this.anim.spinAnim * 0.9;
         ctx.lineWidth = 3;
         for (let r = 0; r < 3; r++) {
           const startA = this.elapsed * (charge > 0 ? -9 : 9) + r * 2.1;
           ctx.beginPath();
-          ctx.ellipse(liqX, liqTop + 6, 30 - r * 7, 8 - r * 1.8, 0, startA, startA + 1.5);
+          ctx.ellipse(liqX, menY, 30 - r * 7, 8 - r * 1.8, 0, startA, startA + 1.5);
           ctx.stroke();
         }
+        ctx.restore();
       }
-      ctx.restore();
     }
 
     // Photorealistic Electrode Sprite
@@ -1269,8 +1579,11 @@ export class StudioViewport {
       ctx.restore();
     }
 
+    const wMeta = vState.waterType ? WATER_SPECS[vState.waterType] : null;
     const spTag =
-      vState.ionSpecies !== 'neutral'
+      wMeta?.isPotion
+        ? ` · ${wMeta.shortName}${vState.ionSpecies !== 'neutral' ? ` (${vState.ionSpecies})` : ''}`
+        : vState.ionSpecies !== 'neutral'
         ? ` · ${vState.ionSpecies}`
         : vState.waterType === 'co2_distilled'
         ? ' · CO₂'
@@ -1283,7 +1596,13 @@ export class StudioViewport {
       `Vessel ${key}${volTag}${spTag}`,
       pos.x,
       pos.y + 78,
-      charge > 0.5 || key === 'B' ? '#ff3b5c' : vState.ionSpecies === 'HCOO-' ? '#10f5c4' : '#00d1ff'
+      charge > 0.5 || key === 'B'
+        ? '#ff3b5c'
+        : wMeta?.isPotion
+        ? wMeta.visual.labelColor
+        : vState.ionSpecies === 'HCOO-'
+        ? '#10f5c4'
+        : '#00d1ff'
     );
   }
 

@@ -208,6 +208,38 @@ export const COMPARE_BATTLES: CompareBattlePreset[] = [
     rigA: { ...COMPARE_BASE_PRESETS.hyper_oh.config, electrodeA: 'spoon' },
     rigB: { ...COMPARE_BASE_PRESETS.hyper_oh.config, electrodeA: 'platinum' },
   },
+  {
+    id: 'milk_9v_vs_hv',
+    label: '🥛 Raw Milk: 9V Stack vs 1.5 kV Zapper (Buffer #363)',
+    summary: 'Milk casein/citrate buffer absorbs low-voltage 9V; HV punches cleanly past the buffer.',
+    durationSec: 180,
+    rigA: { ...COMPARE_BASE_PRESETS.starter_9v_dual.config, waterA: 'raw_milk', electrodeA: 'platinum' },
+    rigB: { ...COMPARE_BASE_PRESETS.hyper_oh.config, waterA: 'raw_milk', electrodeA: 'platinum' },
+  },
+  {
+    id: 'milk_raw_vs_past',
+    label: '🥛 Raw Milk vs Pasteurized Milk (Buffer & Enzymes #209)',
+    summary: 'Intact raw milk holds a heavier ~25 µC/L casein/mineral buffer vs ~18 µC/L pasteurized.',
+    durationSec: 180,
+    rigA: { ...COMPARE_BASE_PRESETS.hyper_oh.config, waterA: 'raw_milk', electrodeA: 'platinum' },
+    rigB: { ...COMPARE_BASE_PRESETS.hyper_oh.config, waterA: 'pasteurized_milk', electrodeA: 'platinum' },
+  },
+  {
+    id: 'oj_spoon_vs_pt',
+    label: '🍊 Orange Juice: Steel Spoon vs Platinum (#71)',
+    summary: 'Citric acid (pH 3.5) rapidly leaches steel/copper vs pure 99.95% platinum.',
+    durationSec: 180,
+    rigA: { ...COMPARE_BASE_PRESETS.hyper_oh.config, waterA: 'orange_juice', electrodeA: 'spoon' },
+    rigB: { ...COMPARE_BASE_PRESETS.hyper_oh.config, waterA: 'orange_juice', electrodeA: 'platinum' },
+  },
+  {
+    id: 'hot_tea_steam',
+    label: '🍵 Hot Tea: Bare Foil (Steam Rim) vs Folded Sleeve (#487)',
+    summary: 'Steaming hot tea condenses moisture on bare rims (~85% loss); a dry sleeve protects it.',
+    durationSec: 180,
+    rigA: { ...COMPARE_BASE_PRESETS.hyper_oh.config, waterA: 'tea', sleevedA: false },
+    rigB: { ...COMPARE_BASE_PRESETS.hyper_oh.config, waterA: 'tea', sleevedA: true },
+  },
 ];
 
 export function cloneCompareConfig(cfg: CompareRigConfig): CompareRigConfig {
@@ -509,9 +541,22 @@ export function explainCompareDelta(
     );
   }
   if (a.electrodeA !== b.electrodeA || a.waterA !== b.waterA) {
-    reasons.push(
-      `Electrode & water choice governs purity and ion chemistry: Platinum/BDD prevent metal leaching (Purity: ${pA.toFixed(0)}% vs ${pB.toFixed(0)}%), and CO₂ + BDD generates HCOO⁻ formate (#149).`
-    );
+    const wA = engine.WATER_SPECS[a.waterA];
+    const wB = engine.WATER_SPECS[b.waterA];
+    if (wA.isPotion || wB.isPotion) {
+      reasons.push(
+        `Beverage electrochemistry (${wA.shortName} pH ${wA.pH} vs ${wB.shortName} pH ${wB.pH}): buffered/acidic liquids absorb early charge before rising strongly (#363, #71) and accelerate metal leaching on non-noble electrodes (Purity: ${pA.toFixed(0)}% vs ${pB.toFixed(0)}%).`
+      );
+      if (wA.isHotSteam || wB.isHotSteam) {
+        reasons.push(
+          'Hot steaming beverages (Tea / Coffee) condense vapor onto bare glass rims like humid air — add a dry folded sleeve to stop rim leakage & flashover (#487).'
+        );
+      }
+    } else {
+      reasons.push(
+        `Electrode & water choice governs purity and ion chemistry: Platinum/BDD prevent metal leaching (Purity: ${pA.toFixed(0)}% vs ${pB.toFixed(0)}%), and CO₂ + BDD generates HCOO⁻ formate (#149).`
+      );
+    }
   }
 
   return { headline, winner, reasons };

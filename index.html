@@ -123,7 +123,7 @@
 
   <!-- Subtle Creator, Version Changelog & Open-Source Credit Badge -->
   <div id="credit-pill">
-    <button id="btn-changelog" class="credit-ver-btn" title="View What's New &amp; Release Changelog">v3.4</button>
+    <button id="btn-changelog" class="credit-ver-btn" title="View What's New &amp; Release Changelog">v3.5</button>
     <span class="credit-sep">·</span>
     <span>Made by <a href="https://x.com/ElkimXOC" target="_blank" rel="noopener noreferrer" title="Elkim on X (@ElkimXOC)">@ElkimXOC</a></span>
     <span class="credit-sep">·</span>
@@ -181,6 +181,17 @@
             <div class="item-card" data-shelf="water:distilled"><span class="ic-emoji">💧</span><span class="ic-name">Distilled</span><span class="ic-sub">Pure OH⁻</span></div>
             <div class="item-card" data-shelf="water:co2_distilled"><span class="ic-emoji">🫧</span><span class="ic-name">CO₂ Water</span><span class="ic-sub">For HCOO⁻</span></div>
             <div class="item-card" data-shelf="water:tap"><span class="ic-emoji">🚰</span><span class="ic-name">Tap Water</span><span class="ic-sub">For CW (+)</span></div>
+          </div>
+        </div>
+
+        <div class="shelf-group">
+          <div class="sg-title">3b. Potions (#209)</div>
+          <div class="cards-row">
+            <div class="item-card" data-shelf="water:raw_milk"><span class="ic-emoji">🥛</span><span class="ic-name">Raw Milk</span><span class="ic-sub">HV Buffered</span></div>
+            <div class="item-card" data-shelf="water:pasteurized_milk"><span class="ic-emoji">🍼</span><span class="ic-name">Past. Milk</span><span class="ic-sub">Homogenized</span></div>
+            <div class="item-card" data-shelf="water:orange_juice"><span class="ic-emoji">🍊</span><span class="ic-name">Orange Juice</span><span class="ic-sub">pH 3.5 · #71</span></div>
+            <div class="item-card" data-shelf="water:tea"><span class="ic-emoji">🍵</span><span class="ic-name">Hot Tea</span><span class="ic-sub">Steam · #487</span></div>
+            <div class="item-card" data-shelf="water:coffee"><span class="ic-emoji">☕</span><span class="ic-name">Coffee</span><span class="ic-sub">Acid · Steam</span></div>
           </div>
         </div>
 
@@ -254,7 +265,7 @@
           <div class="btn-row">
             <button class="ctrl-btn gold-cta" data-act="measure_charge_cup" data-target="A">📟 1µF Meter: Vessel A</button>
             <button class="ctrl-btn danger-btn" id="btn-measure-b" data-act="measure_charge_cup" data-target="B">📟 1µF Meter: Vessel B</button>
-            <button class="ctrl-btn accent-btn" data-act="run_oj_test">🍊 Orange Juice</button>
+            <button class="ctrl-btn accent-btn" id="btn-taste-test" data-act="run_oj_test">🍊 Orange Juice</button>
             <button class="ctrl-btn" data-act="run_spin_test">🌀 Spinjitzu</button>
             <button class="ctrl-btn" data-act="run_cabbage_test">🥬 Cabbage pH</button>
             <button class="ctrl-btn" data-act="run_refraction_test">🔦 45° Laser</button>
@@ -366,6 +377,15 @@
         <button id="btn-close-changelog" class="icon-btn">✕</button>
       </div>
       <div class="modal-body">
+        <div class="cl-release">
+          <div class="cl-head"><span class="cl-ver">v3.5.0</span> <span class="cl-date">2026-12-21 · Potions Pack (Milk, OJ, Tea, Coffee) &amp; Diagnostic Taste Check</span></div>
+          <ul>
+            <li><strong>🧪 5 Charged Potions (<code>#209</code>, <code>#363</code>, <code>#71</code>, <code>#487</code>, <code>#246</code>):</strong> Pour <strong>Raw Milk</strong>, <strong>Pasteurized Milk</strong>, <strong>Fresh Orange Juice</strong>, <strong>Hot Tea</strong>, or <strong>Hot Coffee</strong> from the Supply Shelf (<code>3b. Potions</code>) or the Vessel Selection Bar — with custom realistic liquid graphics fitted cleanly inside bare/foiled glass beakers and plastic bags (including rising steam wisps and OJ mango-gold charge shift).</li>
+            <li><strong>Real Beverage Electrochemistry:</strong> Chemical pH/casein/citrate buffering means 9V barely moves milk while 1.5–20 kV punches cleanly past the buffer; acidic/mineral drinks accelerate metal leaching on steel spoons &amp; copper (rewarding Platinum/BDD); hot tea &amp; coffee steam dampens bare foil rims inside the 2D Poisson E-Field solver until you add a dry Folded Sleeve.</li>
+            <li><strong>Diagnostic Taste / Sensory Check:</strong> The Test &amp; Polarity tab adapts to the liquid in Vessel A and diagnoses why a batch tasted <em>flat/unchanged</em> (under-buffered / steam rim leak), <em>metallic</em> (electrode leaching), <em>sour/curdled</em> (inverted polarity), or <em>smooth/sweet</em> (cleanly charged past buffer).</li>
+            <li><strong>4 New Potions A/B Battles in <code>⚖️ Compare</code>:</strong> Compare Raw Milk (9V vs 1.5 kV), Raw vs Pasteurized Milk, Orange Juice (Steel Spoon vs Platinum), and Hot Tea (Bare Foil vs Folded Sleeve).</li>
+          </ul>
+        </div>
         <div class="cl-release">
           <div class="cl-head"><span class="cl-ver">v3.4.0</span> <span class="cl-date">2026-12-21 · 2D Poisson E-Field Solver &amp; Studio UI Polish</span></div>
           <ul>

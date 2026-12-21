@@ -291,6 +291,8 @@ function stepPhysics(state: WorldState, dtSec: number) {
   ] as const) {
     if (!v.type || !v.foilWrapped || !v.electrodeDipped) continue;
     const spec = VESSEL_SPECS[v.type];
+    const wSpec = v.waterType ? WATER_SPECS[v.waterType] : null;
+    const effHumid: 'dry' | 'humid' = humid || wSpec?.isHotSteam ? 'humid' : 'dry';
     const pm = getCachedPoissonMetrics({
       vessel: v.type,
       volumeMl: v.volumeMl,
@@ -298,7 +300,7 @@ function stepPhysics(state: WorldState, dtSec: number) {
       sleeved: v.plasticInsulated,
       voltageV: volts,
       topology,
-      humidity: state.environment.humidity,
+      humidity: effHumid,
       electrodeDepth: v.electrodeDepth,
     });
     poissonMetrics[tag] = pm;
@@ -317,11 +319,12 @@ function stepPhysics(state: WorldState, dtSec: number) {
     if (pm.rimCoronaRisk === 'flashover') {
       state.power.isOn = false;
       v.boundChargeNc = 0;
+      const steamCause = wSpec?.isHotSteam && !v.plasticInsulated ? ' Hot steam condensed on the bare glass rim!' : '';
       triggerHazard(
         state,
         'arc',
         10,
-        `HV RIM FLASHOVER on ${label}! 2D E-Field hit ${pm.peakAirFieldKvMm.toFixed(2)} kV/mm at ${v.foilHeightPct}% foil (limit ${pm.airBreakdownThresholdKvMm.toFixed(1)} kV/mm, dry creepage ${pm.dryCreepageMm} mm) — lower foil height or add a dry folded sleeve!`
+        `HV RIM FLASHOVER on ${label}!${steamCause} 2D E-Field hit ${pm.peakAirFieldKvMm.toFixed(2)} kV/mm at ${v.foilHeightPct}% foil (limit ${pm.airBreakdownThresholdKvMm.toFixed(1)} kV/mm, dry creepage ${pm.dryCreepageMm} mm) — lower foil height or add a dry folded sleeve!`
       );
       return;
     }
@@ -337,16 +340,23 @@ function stepPhysics(state: WorldState, dtSec: number) {
     state.safety.ozoneLevel = Math.min(100, state.safety.ozoneLevel + baseOzone + coronaOzone);
   }
 
-  // Humidity moisture bridge leakage over bare foil (#400, #560) + middle corona air-loss zone
-  const leakA = humid && !state.vesselA.plasticInsulated ? 0.85 : humid ? 0.22 : 0.02;
+  // Humidity & hot-steam moisture bridge leakage over bare foil (#400, #560) + middle corona air-loss zone
+  const wSpecA = state.vesselA.waterType ? WATER_SPECS[state.vesselA.waterType] : null;
+  const wSpecB = state.vesselB.waterType ? WATER_SPECS[state.vesselB.waterType] : null;
+  const humidA = humid || Boolean(wSpecA?.isHotSteam);
+  const humidB = humid || Boolean(wSpecB?.isHotSteam);
+  const leakA = humidA && !state.vesselA.plasticInsulated ? 0.85 : humidA ? 0.22 : 0.02;
   const coronaEff = coronaActive ? 0.65 : 1.0;
 
   // Mode A: 2-Vessel Cross-Wired Hypercharging (Weekly Wizard #6 — works at 9V, 1.5kV, 12-20kV!)
   if (circuit.hyperReady) {
     const eSpecA = ELECTRODE_SPECS[state.vesselA.electrode!];
-    const leakB = humid && !state.vesselB.plasticInsulated ? 0.85 : humid ? 0.22 : 0.02;
+    const leakB = humidB && !state.vesselB.plasticInsulated ? 0.85 : humidB ? 0.22 : 0.02;
     const groundLoopFactor = circuit.directGroundLoop ? 0.3 : 1.0;
-    const insulationEff = Math.max(0.08, (1 - Math.max(leakA, leakB)) * groundLoopFactor * coronaEff);
+    const curUcL = Math.abs(getUcPerLiter(state.vesselA.netChargeNc, state.vesselA.volumeMl));
+    const inBuffer = Boolean(wSpecA && wSpecA.bufferUcL > 0 && curUcL < wSpecA.bufferUcL);
+    const bufferEff = inBuffer ? (volts < 500 ? 0.14 : 0.46) : 1.0;
+    const insulationEff = Math.max(0.06, (1 - Math.max(leakA, leakB)) * groundLoopFactor * coronaEff * bufferEff);
 
     // Geometry-true cylindrical + fringing capacitance directly from 2D axisymmetric Poisson solver!
     const capA =
@@ -380,9 +390,10 @@ function stepPhysics(state: WorldState, dtSec: number) {
     updateSpecies(state.vesselB);
 
     if (eSpecA.leachRate > 0) {
+      const leachMult = wSpecA?.leachMultiplier ?? 1.0;
       state.vesselA.purity = Math.max(
-        35,
-        state.vesselA.purity - eSpecA.leachRate * dt * (volts > 100 ? 0.42 : 0.06)
+        30,
+        state.vesselA.purity - eSpecA.leachRate * leachMult * dt * (volts > 100 ? 0.42 : 0.08)
       );
     }
 
@@ -398,6 +409,18 @@ function stepPhysics(state: WorldState, dtSec: number) {
         state,
         'warn',
         `RIM CORONA LOSS (${peakE.toFixed(2)} kV/mm near air breakdown): air ionization at the foil edge is bleeding ~35% current & generating ozone. Lower foil height or add a folded sleeve!`
+      );
+    } else if (wSpecA?.isHotSteam && !state.vesselA.plasticInsulated && state.tick % 40 === 0) {
+      logEvent(
+        state,
+        'warn',
+        `STEAM MOISTURE BRIDGE: Hot ${wSpecA.shortName} vapor is condensing across the bare glass rim (~85% loss)! Add a Folded Plastic Sleeve.`
+      );
+    } else if (inBuffer && volts < 500 && state.tick % 40 === 0 && wSpecA) {
+      logEvent(
+        state,
+        'warn',
+        `${wSpecA.shortName} (pH ${wSpecA.pH}) has a strong chemical buffer (~${wSpecA.bufferUcL} µC/L) — low-voltage 9V barely moves the needle (#363)! Step up to 1.5–20 kV HV.`
       );
     } else if (humid && (!state.vesselA.plasticInsulated || !state.vesselB.plasticInsulated) && state.tick % 40 === 0) {
       logEvent(
@@ -415,15 +438,18 @@ function stepPhysics(state: WorldState, dtSec: number) {
     const capA =
       poissonMetrics.A?.capacitanceNf ??
       VESSEL_SPECS[state.vesselA.type!].capacitanceNf;
-    const targetBound = circuit.elecAPol * volts * capA * (1 - leakA) * coronaEff;
+    const bufferDamp =
+      wSpecA && wSpecA.bufferUcL > 0 ? (volts < 500 ? 0.16 : 0.78) : 1.0;
+    const targetBound = circuit.elecAPol * volts * capA * (1 - leakA) * coronaEff * bufferDamp;
     const alpha = 1 - Math.exp(-dt * 2.6);
     state.vesselA.boundChargeNc += (targetBound - state.vesselA.boundChargeNc) * alpha;
     state.chargeDurationSec += dt;
 
     if (eSpec.leachRate > 0) {
+      const leachMult = wSpecA?.leachMultiplier ?? 1.0;
       state.vesselA.purity = Math.max(
-        35,
-        state.vesselA.purity - eSpec.leachRate * dt * (volts > 100 ? 0.55 : 0.12)
+        30,
+        state.vesselA.purity - eSpec.leachRate * leachMult * dt * (volts > 100 ? 0.55 : 0.14)
       );
     }
 
@@ -439,6 +465,18 @@ function stepPhysics(state: WorldState, dtSec: number) {
         state,
         'warn',
         `RIM CORONA LOSS (${(poissonMetrics.A?.peakAirFieldKvMm ?? 0).toFixed(2)} kV/mm): lower foil height or add a dry folded plastic sleeve!`
+      );
+    } else if (wSpecA?.isHotSteam && !state.vesselA.plasticInsulated && state.tick % 40 === 0) {
+      logEvent(
+        state,
+        'warn',
+        `Hot ${wSpecA.shortName} steam is dampening the bare glass rim (~85% leakage)! Add a Folded Plastic Sleeve.`
+      );
+    } else if (wSpecA && wSpecA.bufferUcL > 0 && volts < 500 && state.tick % 40 === 0) {
+      logEvent(
+        state,
+        'warn',
+        `${wSpecA.shortName} is heavily buffered (~${wSpecA.bufferUcL} µC/L) — 9V barely registers (#363). Try a 1.5 kV Zapper or Super-Zapper!`
       );
     } else if (humid && !state.vesselA.plasticInsulated && state.tick % 40 === 0) {
       logEvent(
@@ -844,9 +882,11 @@ export function applyAction(
       v.purity = Math.round(wSpec.basePurity * vSpec.purityFactor);
       logEvent(
         state,
-        target === 'A' && wSpec.hasFluorideRisk ? 'warn' : 'info',
+        target === 'A' && wSpec.hasFluorideRisk ? 'warn' : wSpec.isPotion ? 'info' : 'info',
         target === 'A' && wSpec.hasFluorideRisk
           ? `Filled Vessel A (${v.volumeMl} mL) with Tap Water (purity ${v.purity}%). Note (#400): avoid fluoridated tap water in Vessel A — use Distilled or CO₂ Distilled!`
+          : wSpec.isPotion
+          ? `Poured ${wSpec.name} (${v.volumeMl} mL, pH ${wSpec.pH}) into Vessel ${target}. ${wSpec.note}`
           : `Filled Vessel ${target} (${v.volumeMl} mL) with ${wSpec.name}.`
       );
       break;
@@ -1257,6 +1297,68 @@ export function applyAction(
 
     case 'run_oj_test': {
       const ucL = getUcPerLiter(state.vesselA.netChargeNc, state.vesselA.volumeMl);
+      const wSpec = state.vesselA.waterType ? WATER_SPECS[state.vesselA.waterType] : null;
+      const volts = getEffectiveVoltage(state);
+
+      if (wSpec && wSpec.isPotion) {
+        const absUcL = Math.abs(ucL);
+        const purity = Math.round(state.vesselA.purity);
+        const elecName = state.vesselA.electrode
+          ? ELECTRODE_SPECS[state.vesselA.electrode].name
+          : 'electrode';
+
+        if (ucL >= 0.02) {
+          const msg =
+            wSpec.id === 'raw_milk' || wSpec.id === 'pasteurized_milk'
+              ? `SOUR / CURDLING WARNING (+${ucL.toFixed(1)} µC/L): Polarity was inverted! Positive (+) charge pushes ${wSpec.shortName} toward souring & harsh off-notes — verify polarity and DO NOT drink!`
+              : wSpec.id === 'orange_juice'
+              ? `SHARPLY SOUR / BITTER (+${ucL.toFixed(1)} µC/L): Polarity was inverted! Positive (+) charge amplifies citric sharpness — verify HV polarity and DO NOT drink!`
+              : `HARSH / ASTRINGENT (+${ucL.toFixed(1)} µC/L): Polarity was inverted! Positive (+) charge sharpens tannin bitterness in ${wSpec.shortName} — DO NOT drink!`;
+          state.measurement.ojTestResult = { smoothness: 8, verdict: msg };
+          logEvent(state, 'danger', `Taste Check (${wSpec.shortName}): ${msg}`);
+        } else if (purity < 80 && absUcL > 0.05) {
+          const msg = `METALLIC OFF-TASTE (Purity ${purity}%): ${wSpec.shortName} (pH ${wSpec.pH}) leached metal ions from your ${elecName} (#71 / #355)! Switch to 99.95% Platinum or BDD for a clean taste.`;
+          state.measurement.ojTestResult = {
+            smoothness: Math.max(15, Math.round(purity * 0.45)),
+            verdict: msg,
+          };
+          logEvent(state, 'warn', `Taste Check (${wSpec.shortName}): ${msg}`);
+        } else if (absUcL < wSpec.bufferUcL) {
+          let msg: string;
+          if (wSpec.isHotSteam && !state.vesselA.plasticInsulated) {
+            msg = `FLAT / UNCHANGED (${ucL.toFixed(1)} vs ~${wSpec.bufferUcL} µC/L buffer): Steam from hot ${wSpec.shortName} condensed on the bare foil rim and leaked ~85% of your charge (#487)! Add a Folded Plastic Sleeve and recharge.`;
+          } else if (volts < 500) {
+            msg = `FLAT / UNCHANGED (${ucL.toFixed(1)} vs ~${wSpec.bufferUcL} µC/L buffer): ${wSpec.shortName}'s natural chemical buffer absorbed the low-voltage ${volts}V charge (#363). Step up to a 1.5 kV Zapper or 20 kV Super-Zapper to taste a shift!`;
+          } else {
+            msg = `SUBTLE / PARTIAL (${ucL.toFixed(1)} / ${wSpec.bufferUcL} µC/L buffer): Charge hasn't fully cleared ${wSpec.shortName}'s chemical buffer yet — charge a bit longer (or add a dry sleeve) to reach the full shift.`;
+          }
+          state.measurement.ojTestResult = {
+            smoothness: Math.round(30 + (absUcL / Math.max(1, wSpec.bufferUcL)) * 22),
+            verdict: msg,
+          };
+          logEvent(state, 'info', `Taste Check (${wSpec.shortName}): ${msg}`);
+        } else {
+          const smooth = Math.min(
+            100,
+            Math.round(72 + Math.log10(1 + Math.max(0, absUcL - wSpec.bufferUcL) * 0.45) * 14)
+          );
+          const msg =
+            wSpec.id === 'raw_milk'
+              ? `SMOOTH & CREAMY SHIFT (${ucL.toFixed(1)} µC/L · Purity ${purity}%): Cleared the ~25 µC/L casein/citrate buffer! Intact raw enzymes + negative charge yield a noticeably sweeter, silkier mouthfeel (#363 / #209).`
+              : wSpec.id === 'pasteurized_milk'
+              ? `MILD SMOOTHING (${ucL.toFixed(1)} µC/L · Purity ${purity}%): Cleared the ~18 µC/L buffer! Noticeably smoother than uncharged, though heat-denatured proteins respond less dramatically than raw milk (#209).`
+              : wSpec.id === 'orange_juice'
+              ? `THICK MANGO / PEACH SHIFT (${ucL.toFixed(1)} µC/L · Purity ${purity}%): Cleared the ~15 µC/L citric buffer cleanly with zero metallic leaching! Sharp acidity smoothed into a richer, sweeter tropical note (#71).`
+              : wSpec.id === 'tea'
+              ? `MELLOW, LOW-ASTRINGENCY CUP (${ucL.toFixed(1)} µC/L · Purity ${purity}%): Cleared the ~6 µC/L tannin buffer cleanly! Harsh tea tannins rounded off into a smoother brew (#487).`
+              : `VELVETY, LOW-BITTERNESS BREW (${ucL.toFixed(1)} µC/L · Purity ${purity}%): Cleared the ~8 µC/L chlorogenic/tannin buffer cleanly! Sharp roasted bite softened into a smoother cup (#246).`;
+          state.measurement.ojTestResult = { smoothness: smooth, verdict: msg };
+          logEvent(state, 'success', `Taste Check (${wSpec.shortName}): ${msg}`);
+        }
+        state.measurement.lastTestVerdict = state.measurement.ojTestResult.verdict;
+        break;
+      }
+
       if (ucL <= -0.02) {
         state.measurement.ojTestResult = {
           smoothness: Math.min(100, Math.round(65 + Math.log10(1 + Math.abs(ucL) * 50) * 14)),

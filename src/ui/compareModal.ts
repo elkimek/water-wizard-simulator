@@ -475,11 +475,16 @@ export class CompareLabController {
             ${opt('true', String(cfg.sleevedA), 'Sleeved')}
             ${opt('false', String(cfg.sleevedA), 'Bare Foil')}
           </select></label>
-        <label class="cmp-row ${diffCls('waterA')}"><span>Water</span>
+        <label class="cmp-row ${diffCls('waterA')}"><span>Liquid</span>
           <select data-cmp-side="${side}" data-cmp-field="waterA">
-            ${opt('distilled', cfg.waterA, 'Distilled (OH⁻)')}
-            ${opt('co2_distilled', cfg.waterA, 'CO₂ (HCOO⁻)')}
-            ${opt('tap', cfg.waterA, 'Tap Water')}
+            ${opt('distilled', cfg.waterA, '💧 Distilled (OH⁻)')}
+            ${opt('co2_distilled', cfg.waterA, '🫧 CO₂ (HCOO⁻)')}
+            ${opt('tap', cfg.waterA, '🚰 Tap Water')}
+            ${opt('raw_milk', cfg.waterA, '🥛 Raw Milk')}
+            ${opt('pasteurized_milk', cfg.waterA, '🥛 Past. Milk')}
+            ${opt('orange_juice', cfg.waterA, '🍊 Orange Juice')}
+            ${opt('tea', cfg.waterA, '🍵 Hot Tea (Steam)')}
+            ${opt('coffee', cfg.waterA, '☕ Coffee (Steam)')}
           </select></label>
         <label class="cmp-row ${diffCls('electrodeA')}"><span>Electrode</span>
           <select data-cmp-side="${side}" data-cmp-field="electrodeA">
@@ -589,14 +594,30 @@ export class CompareLabController {
         ctx.fillRect(cx - vw, by - 14, vw * 2, vh + 24);
       }
 
-      // Water fill inside vessel
+      // Liquid fill inside mini vessel (shows authentic potion color for Milk, OJ, Tea, Coffee!)
       const waterH = Math.round(vh * (0.48 + (volMl / 600) * 0.28));
-      ctx.fillStyle = isNegative
-        ? view.vesselA.ionSpecies === 'HCOO-'
-          ? 'rgba(16, 245, 196, 0.35)'
-          : 'rgba(0, 209, 255, 0.34)'
-        : 'rgba(255, 77, 109, 0.32)';
-      ctx.fillRect(bx + 2, by + vh - waterH, vw - 4, waterH - 2);
+      const wSpecA = isNegative ? engine.WATER_SPECS[cfg.waterA] : null;
+      if (wSpecA?.isPotion) {
+        ctx.fillStyle = wSpecA.visual.mid;
+        ctx.fillRect(bx + 2, by + vh - waterH, vw - 4, waterH - 2);
+        if (wSpecA.visual.steam) {
+          ctx.strokeStyle = 'rgba(226, 242, 255, 0.55)';
+          ctx.lineWidth = 1.2;
+          for (let s = -1; s <= 1; s++) {
+            ctx.beginPath();
+            ctx.moveTo(cx + s * 7, by - 2);
+            ctx.quadraticCurveTo(cx + s * 7 + 3, by - 8, cx + s * 7 - 2, by - 13);
+            ctx.stroke();
+          }
+        }
+      } else {
+        ctx.fillStyle = isNegative
+          ? view.vesselA.ionSpecies === 'HCOO-'
+            ? 'rgba(16, 245, 196, 0.35)'
+            : 'rgba(0, 209, 255, 0.34)'
+          : 'rgba(255, 77, 109, 0.32)';
+        ctx.fillRect(bx + 2, by + vh - waterH, vw - 4, waterH - 2);
+      }
 
       // Foil wrap band
       const foilH = Math.round(vh * (foilPct / 100));

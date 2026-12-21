@@ -495,7 +495,54 @@ for (const pid of [
     assert.ok(sBagHv.wallFieldKvMm > sBagHv.wallBreakdownLimitKvMm);
   }
 
-  console.log('[PASS] All 12 failure & hazard invariants + 5 audit fixes + symmetric hypercharging + monotonic 6-lesson guided coach + A/B Compare + 2D Poisson E-Field Solver verified!');
+  // Potions / Other Liquids Physics Tests (#355, #363, #71, #487, #209)
+  {
+    // 1. Raw Milk buffer: 9V barely moves the needle vs 1.5 kV Zapper
+    const milkBattle = runFullCompare(
+      { ...COMPARE_BASE_PRESETS.starter_9v_dual.config, waterA: 'raw_milk', electrodeA: 'platinum' },
+      { ...COMPARE_BASE_PRESETS.hyper_oh.config, waterA: 'raw_milk', electrodeA: 'platinum' },
+      180
+    );
+    const qMilk9v = Math.abs(engine.viewFor(milkBattle.runnerA.world).bwUcL);
+    const qMilkHv = Math.abs(engine.viewFor(milkBattle.runnerB.world).bwUcL);
+    assert.ok(qMilkHv > qMilk9v * 20, `Expected 1.5kV raw milk (${qMilkHv}) >> 9V raw milk (${qMilk9v})`);
+
+    // 2. Orange Juice (pH 3.5) rapidly leaches steel spoon vs Platinum
+    const ojBattle = runFullCompare(
+      { ...COMPARE_BASE_PRESETS.hyper_oh.config, waterA: 'orange_juice', electrodeA: 'spoon' },
+      { ...COMPARE_BASE_PRESETS.hyper_oh.config, waterA: 'orange_juice', electrodeA: 'platinum' },
+      180
+    );
+    assert.ok(
+      ojBattle.runnerB.world.vesselA.purity > ojBattle.runnerA.world.vesselA.purity + 15,
+      `Expected Platinum OJ purity (${ojBattle.runnerB.world.vesselA.purity}) >> Steel Spoon (${ojBattle.runnerA.world.vesselA.purity})`
+    );
+
+    // 3. Hot Tea steam rim: folded dry sleeve massively beats bare foil!
+    const teaBattle = runFullCompare(
+      { ...COMPARE_BASE_PRESETS.hyper_oh.config, waterA: 'tea', sleevedA: false },
+      { ...COMPARE_BASE_PRESETS.hyper_oh.config, waterA: 'tea', sleevedA: true },
+      180
+    );
+    const qTeaBare = Math.abs(engine.viewFor(teaBattle.runnerA.world).bwUcL);
+    const qTeaSleeved = Math.abs(engine.viewFor(teaBattle.runnerB.world).bwUcL);
+    assert.ok(qTeaSleeved > qTeaBare * 3, `Expected sleeved Hot Tea (${qTeaSleeved}) > 3x bare (${qTeaBare})`);
+
+    // 4. Potion-Aware Diagnostic Taste Check verdicts
+    const tMilk9v = engine.applyAction(milkBattle.runnerA.world, 'player', { type: 'run_oj_test' }, {});
+    assert.ok(tMilk9v.measurement.ojTestResult?.verdict.includes('FLAT / UNCHANGED'), `Expected flat 9V milk verdict, got: ${tMilk9v.measurement.ojTestResult?.verdict}`);
+
+    const tOjSpoon = engine.applyAction(ojBattle.runnerA.world, 'player', { type: 'run_oj_test' }, {});
+    assert.ok(tOjSpoon.measurement.ojTestResult?.verdict.includes('METALLIC OFF-TASTE'), `Expected metallic spoon OJ verdict, got: ${tOjSpoon.measurement.ojTestResult?.verdict}`);
+
+    const tOjPt = engine.applyAction(ojBattle.runnerB.world, 'player', { type: 'run_oj_test' }, {});
+    assert.ok(tOjPt.measurement.ojTestResult?.verdict.includes('MANGO / PEACH SHIFT'), `Expected clean mango OJ verdict, got: ${tOjPt.measurement.ojTestResult?.verdict}`);
+
+    const tMilkHv = engine.applyAction(milkBattle.runnerB.world, 'player', { type: 'run_oj_test' }, {});
+    assert.ok(tMilkHv.measurement.ojTestResult?.verdict.includes('SMOOTH & CREAMY SHIFT'), `Expected smooth raw milk verdict, got: ${tMilkHv.measurement.ojTestResult?.verdict}`);
+  }
+
+  console.log('[PASS] All 12 failure & hazard invariants + 5 audit fixes + symmetric hypercharging + monotonic 6-lesson guided coach + A/B Compare + 2D Poisson E-Field Solver + Potions verified!');
 }
 
 console.log('ALL PHASE 1 TESTS PASSED.');

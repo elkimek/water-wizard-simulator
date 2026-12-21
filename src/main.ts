@@ -592,16 +592,24 @@ function renderSelectionBar(key: ItemKey | null) {
       </div>
 
       <div class="sel-group">
-        <span class="sel-g-lbl">Water</span>
+        <span class="sel-g-lbl">Liquid</span>
         <div class="sel-seg">
           ${
             isA
               ? `<button class="ctrl-btn ${v.waterType === 'distilled' ? 'active' : ''}" data-act="fill_water" data-target="A" data-water="distilled">Distilled</button>
-                 <button class="ctrl-btn ${v.waterType === 'co2_distilled' ? 'active' : ''}" data-act="fill_water" data-target="A" data-water="co2_distilled">CO₂</button>`
+                 <button class="ctrl-btn ${v.waterType === 'co2_distilled' ? 'active' : ''}" data-act="fill_water" data-target="A" data-water="co2_distilled">CO₂</button>
+                 <select class="sel-potion-select ${v.waterType && engine.WATER_SPECS[v.waterType].isPotion ? 'active' : ''}" data-potion-select="A" aria-label="Choose Potion Liquid">
+                   <option value="">🧪 Potions…</option>
+                   <option value="raw_milk"${v.waterType === 'raw_milk' ? ' selected' : ''}>🥛 Raw Milk</option>
+                   <option value="pasteurized_milk"${v.waterType === 'pasteurized_milk' ? ' selected' : ''}>🍼 Past. Milk</option>
+                   <option value="orange_juice"${v.waterType === 'orange_juice' ? ' selected' : ''}>🍊 Orange Juice</option>
+                   <option value="tea"${v.waterType === 'tea' ? ' selected' : ''}>🍵 Hot Tea</option>
+                   <option value="coffee"${v.waterType === 'coffee' ? ' selected' : ''}>☕ Coffee</option>
+                 </select>`
               : `<button class="ctrl-btn ${v.waterType === 'tap' ? 'active' : ''}" data-act="fill_water" data-target="B" data-water="tap">Tap</button>
                  <button class="ctrl-btn ${v.waterType === 'distilled' ? 'active' : ''}" data-act="fill_water" data-target="B" data-water="distilled">Distilled</button>`
           }
-          ${v.waterType ? `<button class="ctrl-btn danger-btn sel-x" data-act="empty_water" data-target="${target}" title="Empty water">✕</button>` : ''}
+          ${v.waterType ? `<button class="ctrl-btn danger-btn sel-x" data-act="empty_water" data-target="${target}" title="Empty liquid">✕</button>` : ''}
         </div>
       </div>
 
@@ -958,6 +966,13 @@ function syncUI() {
   const finish1v = document.getElementById('btn-finish-1v');
   if (finish1v) finish1v.hidden = hasCwSection;
 
+  const tasteBtn = document.getElementById('btn-taste-test');
+  if (tasteBtn) {
+    const wSpec = view.vesselA.waterType ? engine.WATER_SPECS[view.vesselA.waterType] : null;
+    tasteBtn.textContent =
+      wSpec && wSpec.isPotion ? `🧪 Taste Check (${wSpec.shortName})` : '🍊 Orange Juice';
+  }
+
   const wt =
     view.measurement.lastTestVerdict ||
     view.measurement.coulombTestResult?.verdict ||
@@ -1194,6 +1209,15 @@ document.addEventListener('change', (e) => {
       type: 'set_foil_height',
       target: slider.dataset.foilSlider === 'B' ? 'B' : 'A',
       heightPct: Number(slider.value),
+    });
+    return;
+  }
+  const potionSel = (e.target as HTMLElement)?.closest<HTMLSelectElement>('[data-potion-select]');
+  if (potionSel && potionSel.value) {
+    dispatch({
+      type: 'fill_water',
+      target: potionSel.dataset.potionSelect === 'B' ? 'B' : 'A',
+      water: potionSel.value as any,
     });
   }
 });

@@ -18,7 +18,7 @@ import {
   type PoissonInput,
   type PoissonSolution,
 } from '../core/poissonSolver.ts';
-import type { VesselId, WorldState } from '../core/types.ts';
+import type { VesselId, WaterId, WorldState } from '../core/types.ts';
 
 export interface EFieldModalHooks {
   getBenchState: () => WorldState;
@@ -152,6 +152,7 @@ export class EFieldLabController {
   private modal: HTMLElement;
   private hooks: EFieldModalHooks;
   private input: PoissonInput;
+  private liquid: WaterId = 'distilled';
   private solution: PoissonSolution;
   private viewMode: 'efield' | 'potential' = 'efield';
   private showContours = true;
@@ -188,6 +189,8 @@ export class EFieldLabController {
     const volts = engine.getEffectiveVoltage(w);
     const twoVessel =
       w.mode === 'hypercharge' || (w.protocol === 'sandbox' && w.vesselB.type !== null);
+    this.liquid = w.vesselA.waterType || 'distilled';
+    const wSpec = engine.WATER_SPECS[this.liquid];
     this.input = {
       vessel: w.vesselA.type || 'thin_beaker',
       volumeMl: w.vesselA.volumeMl || 350,
@@ -195,7 +198,7 @@ export class EFieldLabController {
       sleeved: w.vesselA.foilWrapped ? w.vesselA.plasticInsulated : true,
       voltageV: volts > 0 ? volts : 1500,
       topology: twoVessel ? 'dual' : 'single',
-      humidity: w.environment.humidity,
+      humidity: w.environment.humidity === 'humid' || wSpec.isHotSteam ? 'humid' : 'dry',
       electrodeDepth: w.vesselA.electrodeDepth,
     };
     this._syncControlsFromInput();
@@ -579,15 +582,31 @@ export class EFieldLabController {
     const ySleeveTop = toY(g.baseZMm + g.sleeveTopMm);
     const wallPx = Math.max(3, (Math.max(1.0, g.wallThicknessMm) / (2 * s.rMaxMm)) * W);
 
-    // Conducting water body tint
-    ctx.fillStyle = 'rgba(0, 209, 255, 0.2)';
-    ctx.fillRect(xL, yWater, xR - xL, yBase - yWater);
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.85)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(xL, yWater);
-    ctx.lineTo(xR, yWater);
-    ctx.stroke();
+    // Conducting liquid body tint (matches water OR Milk / OJ / Tea / Coffee!)
+    const wSpec = engine.WATER_SPECS[this.liquid];
+    ctx.save();
+    if (wSpec.isPotion) {
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = wSpec.visual.mid;
+      ctx.fillRect(xL, yWater, xR - xL, yBase - yWater);
+      ctx.globalAlpha = 0.95;
+      ctx.strokeStyle = wSpec.visual.meniscus;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(xL, yWater);
+      ctx.lineTo(xR, yWater);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = 'rgba(0, 209, 255, 0.2)';
+      ctx.fillRect(xL, yWater, xR - xL, yBase - yWater);
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.85)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(xL, yWater);
+      ctx.lineTo(xR, yWater);
+      ctx.stroke();
+    }
+    ctx.restore();
 
     // Central symmetry axis (r = 0)
     ctx.save();
@@ -710,8 +729,8 @@ export class EFieldLabController {
     ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
     ctx.textAlign = 'center';
     ctx.fillText('Electrode (−)', W * 0.5, 22);
-    ctx.fillStyle = '#bae6fd';
-    ctx.fillText(`Water (−) · ${s.input.volumeMl} mL`, W * 0.5, (yWater + yBase) * 0.5 + 4);
+    ctx.fillStyle = wSpec.isPotion ? '#07111f' : '#bae6fd';
+    ctx.fillText(`${wSpec.shortName} (−) · ${s.input.volumeMl} mL`, W * 0.5, (yWater + yBase) * 0.5 + 4);
     ctx.fillStyle = '#e2e8f0';
     ctx.textAlign = 'left';
     ctx.fillText(`Foil (+) ${s.input.foilHeightPct}%`, xR + foilOff + 8, (yFoilTop + yBase) * 0.5);
