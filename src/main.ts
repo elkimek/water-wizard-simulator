@@ -12,6 +12,7 @@ import { StudioViewport } from './viewport/studioViewport.ts';
 import { closeDiodeModal, formatCharge, openDiodeModal, openReportModal } from './ui/modals.ts';
 import { getShoppeItem, renderShoppeModal, ShoppeBasket, syncShoppeBadge, type ShoppeKey } from './ui/shoppe.ts';
 import { CompareLabController } from './ui/compareModal.ts';
+import { EFieldLabController } from './ui/efieldModal.ts';
 import { linkifyReferences } from './ui/references.ts';
 import { initServiceWorkerUpdates } from './ui/pwaUpdate.ts';
 import { LabAudio } from './audio.js';
@@ -62,6 +63,35 @@ const compareLab = new CompareLabController(document.getElementById('compare-mod
     toastEl.className = 'live-toast success';
     toastEl.hidden = false;
     customToastUntilMs = performance.now() + 6500;
+  },
+  onSoundClick: () => audio.playClipSnap(),
+});
+const efieldLab = new EFieldLabController(document.getElementById('efield-modal')!, {
+  getBenchState: () => state,
+  onApplyToBench: (inp) => {
+    undoStack.push(structuredClone(state));
+    if (inp.vessel !== state.vesselA.type) {
+      state = engine.applyAction(state, 'player', { type: 'set_vessel', target: 'A', vessel: inp.vessel }, {});
+      state = engine.applyAction(state, 'player', { type: 'toggle_foil', target: 'A' }, {});
+    } else if (!state.vesselA.foilWrapped) {
+      state = engine.applyAction(state, 'player', { type: 'toggle_foil', target: 'A' }, {});
+    }
+    state = engine.applyAction(state, 'player', { type: 'set_volume', target: 'A', volumeMl: inp.volumeMl }, {});
+    state = engine.applyAction(state, 'player', { type: 'set_foil_height', target: 'A', heightPct: inp.foilHeightPct }, {});
+    if (state.vesselA.plasticInsulated !== inp.sleeved) {
+      state = engine.applyAction(state, 'player', { type: 'toggle_insulation', target: 'A' }, {});
+    }
+    if (state.environment.humidity !== inp.humidity) {
+      state = engine.applyAction(state, 'player', { type: 'toggle_humidity' }, {});
+    }
+    audio.playClipSnap();
+    lastSelectionHtml = '';
+    syncUI();
+    const toastEl = document.getElementById('live-toast')!;
+    toastEl.innerHTML = `🧲 Applied E-Field Lab geometry (<strong>${inp.volumeMl} mL</strong>, <strong>${inp.foilHeightPct}% foil</strong>, ${inp.sleeved ? 'sleeved' : 'bare'}, ${inp.humidity}) to Vessel A!`;
+    toastEl.className = 'live-toast success';
+    toastEl.hidden = false;
+    customToastUntilMs = performance.now() + 6000;
   },
   onSoundClick: () => audio.playClipSnap(),
 });
@@ -431,147 +461,217 @@ function renderSelectionBar(key: ItemKey | null) {
 
   const isSandbox = view.protocol === 'sandbox';
   const removeBtn = (itemKey: ItemKey) =>
-    isSandbox ? `<button class="ctrl-btn danger-btn" data-act="remove_item" data-item="${itemKey}">🗑 Remove</button>` : '';
+    isSandbox
+      ? `<button class="ctrl-btn danger-btn sel-head-btn" data-act="remove_item" data-item="${itemKey}" title="Remove from bench">🗑 Remove</button>`
+      : '';
 
   let title = '';
+  let headExtras = '';
   let buttons = '';
 
   if (key === 'power' && view.power.type) {
-    title = `Selected: Power (${view.volts.toLocaleString()}V)`;
-    buttons = `
-      <button class="ctrl-btn gold-cta" data-act="toggle_power">${view.power.isOn ? '⚡ Turn Power OFF' : '⚡ Turn Power ON'}</button>
-      ${
-        view.power.type === 'battery_9v'
-          ? [1, 2, 4, 8]
-              .map(
-                (n) =>
-                  `<button class="ctrl-btn ${view.power.batteryCount === n ? 'active' : ''}" data-act="set_battery_count" data-count="${n}">${n}×9V</button>`
-              )
-              .join('')
-          : ''
-      }
+    title = `⚡ Power Source <span class="sel-meta">${view.volts.toLocaleString()} V</span>`;
+    headExtras = `
       ${
         view.power.type === 'zapper'
-          ? `<button class="ctrl-btn accent-btn" id="btn-open-diode">🔍 PCB Diode Check</button>`
-          : ''
-      }
-      ${
-        view.power.type === 'super_zapper'
-          ? `<button class="ctrl-btn ${view.power.overclock ? 'active gold-cta' : ''}" data-act="toggle_overclock">${view.power.overclock ? '🔥 20kV (5V) ON' : '⚡ Overclock 20kV'}</button>`
-          : ''
-      }
-      ${
-        view.power.type !== 'battery_9v'
-          ? `<button class="ctrl-btn ${view.power.blockingDiode ? 'active' : ''}" data-act="toggle_blocking_diode">${view.power.blockingDiode ? '✓ 1N4148 Diode' : '+ 1N4148 Diode'}</button>`
-          : ''
-      }
-      <button class="ctrl-btn" data-act="run_flame_test" data-target="pwr_neg">🕯 Flame (−)</button>
-      ${
-        view.power.type === 'zapper'
-          ? `<button class="ctrl-btn gold-cta" data-shoppe-add="zapper" title="Add real Zapper ($19) to Ngolo's Shoppe Basket">🛒 + Basket ($19)</button>`
+          ? `<button class="ctrl-btn gold-cta sel-head-btn" data-shoppe-add="zapper" title="Add real Zapper ($19) to Ngolo's Shoppe Basket">🛒 $19</button>`
           : view.power.type === 'super_zapper'
-          ? `<button class="ctrl-btn gold-cta" data-shoppe-add="super_zapper" title="Add real Super-Zapper ($59) to Ngolo's Shoppe Basket">🛒 + Basket ($59)</button>`
+          ? `<button class="ctrl-btn gold-cta sel-head-btn" data-shoppe-add="super_zapper" title="Add real Super-Zapper ($59) to Ngolo's Shoppe Basket">🛒 $59</button>`
           : ''
       }
       ${removeBtn('power')}
     `;
-  } else if (key === 'vesselA' && view.vesselA.type) {
-    const v = view.vesselA;
-    const maxSafe = view.volts >= 12000 ? 78 : view.volts >= 1500 ? 85 : 96;
-    const rimWarn = v.foilWrapped && v.foilHeightPct >= maxSafe;
-    title = `Selected: Vessel A (${v.volumeMl}mL · Blessed −)`;
     buttons = `
-      <button class="ctrl-btn ${v.foilWrapped ? 'danger-btn' : ''}" data-act="toggle_foil" data-target="A">${v.foilWrapped ? '✕ Remove Foil' : '+ Wrap Foil'}</button>
+      <div class="sel-group">
+        <span class="sel-g-lbl">Output</span>
+        <div class="sel-seg">
+          <button class="ctrl-btn gold-cta" data-act="toggle_power">${view.power.isOn ? '⚡ Turn OFF' : '⚡ Turn ON'}</button>
+          ${
+            view.power.type === 'battery_9v'
+              ? [1, 2, 4, 8]
+                  .map(
+                    (n) =>
+                      `<button class="ctrl-btn ${view.power.batteryCount === n ? 'active' : ''}" data-act="set_battery_count" data-count="${n}">${n}×9V</button>`
+                  )
+                  .join('')
+              : ''
+          }
+          ${
+            view.power.type === 'super_zapper'
+              ? `<button class="ctrl-btn ${view.power.overclock ? 'active gold-cta' : ''}" data-act="toggle_overclock">${view.power.overclock ? '🔥 20kV ON' : '⚡ 20kV Overclock'}</button>`
+              : ''
+          }
+        </div>
+      </div>
       ${
-        v.foilWrapped
-          ? `<label class="sel-slider ${rimWarn ? 'warn' : ''}" title="Foil wrap height (keep below ${maxSafe}% at HV for dry rim!)">Foil ${v.foilHeightPct}% <input type="range" min="40" max="95" step="5" value="${v.foilHeightPct}" data-foil-slider="A"></label>
-             <button class="ctrl-btn ${v.plasticInsulated ? 'danger-btn' : ''}" data-act="toggle_insulation" data-target="A">${v.plasticInsulated ? '✕ Remove Sleeve' : '+ Add Sleeve'}</button>`
+        view.power.type !== 'battery_9v'
+          ? `<div class="sel-group">
+              <span class="sel-g-lbl">Protection &amp; Polarity</span>
+              <div class="sel-seg">
+                ${view.power.type === 'zapper' ? `<button class="ctrl-btn accent-btn" id="btn-open-diode">🔍 PCB Diode</button>` : ''}
+                <button class="ctrl-btn ${view.power.blockingDiode ? 'active' : ''}" data-act="toggle_blocking_diode">${view.power.blockingDiode ? '✓ 1N4148 Diode' : '+ 1N4148 Diode'}</button>
+                <button class="ctrl-btn" data-act="run_flame_test" data-target="pwr_neg">🕯 Flame (−)</button>
+              </div>
+            </div>`
           : ''
       }
-      ${[250, 350, 600]
-        .map(
-          (vol) =>
-            `<button class="ctrl-btn ${v.volumeMl === vol ? 'active' : ''}" data-act="set_volume" data-target="A" data-volume="${vol}">${vol}mL</button>`
-        )
-        .join('')}
-      <button class="ctrl-btn ${v.waterType === 'distilled' ? 'active' : ''}" data-act="fill_water" data-target="A" data-water="distilled">Distilled</button>
-      <button class="ctrl-btn ${v.waterType === 'co2_distilled' ? 'active' : ''}" data-act="fill_water" data-target="A" data-water="co2_distilled">CO₂ H₂O</button>
-      ${v.waterType ? `<button class="ctrl-btn danger-btn" data-act="empty_water" data-target="A">✕ Empty</button>` : ''}
-      ${
-        v.electrode
-          ? `<button class="ctrl-btn accent-btn" data-act="toggle_dip_electrode" data-target="A">${v.electrodeDipped ? '⬆ Withdraw Elec' : '⬇ Dip Elec'}</button>
-             <button class="ctrl-btn ${v.electrodeDepth === 'deep' ? 'danger-btn' : ''}" data-act="set_electrode_depth" data-target="A" data-depth="${v.electrodeDepth === 'shallow' ? 'deep' : 'shallow'}">${v.electrodeDepth === 'shallow' ? 'Tip: 2mm' : 'Tip: 25mm!'}</button>
-             <button class="ctrl-btn danger-btn" data-act="remove_electrode" data-target="A">✕ Elec</button>`
-          : ''
-      }
-      ${view.vesselB.type && (v.electrode || view.vesselB.electrode) ? `<button class="ctrl-btn gold-cta" data-act="swap_electrodes">⇄ Swap Elec A↔B</button>` : ''}
-      ${
-        !view.circuit.hyperReady
-          ? `<button class="ctrl-btn gold-cta" data-act="${v.lifted ? 'lower_vessel' : 'lift_vessel'}">${v.lifted ? '⬇ Lower Onto Foil' : '⬆ Lift Off Foil'}</button>`
-          : ''
-      }
-      ${
-        v.electrode === 'bdd'
-          ? `<button class="ctrl-btn gold-cta" data-shoppe-add="bdd" title="Add real Boron-Doped Diamond ($77) to Ngolo's Shoppe Basket">🛒 + BDD ($77)</button>`
-          : v.electrode === 'platinum'
-          ? `<button class="ctrl-btn gold-cta" data-shoppe-add="platinum" title="Add real 99.95% Platinum Electrode ($19) to Ngolo's Shoppe Basket">🛒 + Platinum ($19)</button>`
-          : ''
-      }
-      ${removeBtn('vesselA')}
     `;
-  } else if (key === 'vesselB' && view.vesselB.type) {
-    const v = view.vesselB;
-    const maxSafe = view.volts >= 12000 ? 78 : view.volts >= 1500 ? 85 : 96;
-    const rimWarn = v.foilWrapped && v.foilHeightPct >= maxSafe;
-    title = `Selected: Vessel B (${v.volumeMl}mL · Cursed +)`;
+  } else if ((key === 'vesselA' && view.vesselA.type) || (key === 'vesselB' && view.vesselB.type)) {
+    const isA = key === 'vesselA';
+    const target: 'A' | 'B' = isA ? 'A' : 'B';
+    const v = isA ? view.vesselA : view.vesselB;
+    const otherV = isA ? view.vesselB : view.vesselA;
+    const pm =
+      v.foilWrapped && v.type
+        ? engine.getCachedPoissonMetrics({
+            vessel: v.type,
+            volumeMl: v.volumeMl,
+            foilHeightPct: v.foilHeightPct,
+            sleeved: v.plasticInsulated,
+            voltageV: view.volts || 1500,
+            topology: !isA || view.circuit.hyperReady || view.vesselB.type !== null ? 'dual' : 'single',
+            humidity: view.environment.humidity,
+            electrodeDepth: v.electrodeDepth,
+          })
+        : null;
+    const rimWarn = pm ? pm.rimCoronaRisk !== 'safe' : false;
+    const rimTag = pm
+      ? pm.rimCoronaRisk === 'flashover'
+        ? '⚡ FLASHOVER'
+        : pm.rimCoronaRisk === 'corona'
+        ? '⚠ CORONA'
+        : 'SAFE'
+      : '';
+    const rimCls = pm ? (pm.rimCoronaRisk === 'flashover' ? 'danger' : pm.rimCoronaRisk === 'corona' ? 'warn' : 'ok') : '';
+    const cStr = pm
+      ? pm.capacitancePf >= 1000
+        ? `${pm.capacitanceNf.toFixed(2)} nF`
+        : `${pm.capacitancePf.toFixed(0)} pF`
+      : '';
+
+    title = `🧪 Vessel ${target} <span class="sel-meta">${v.volumeMl} mL${
+      pm ? ` · ${cStr} · |E| ${pm.peakAirFieldKvMm.toFixed(1)} kV/mm` : ''
+    }</span>${pm ? ` <span class="sel-risk ${rimCls}">${rimTag}</span>` : ''}`;
+
+    headExtras = `
+      <button class="ctrl-btn accent-btn sel-head-btn" id="btn-sel-efield" title="Open 2D Axisymmetric Poisson E-Field Lab for this vessel">🧲 E-Field</button>
+      ${
+        isA && v.electrode === 'bdd'
+          ? `<button class="ctrl-btn gold-cta sel-head-btn" data-shoppe-add="bdd" title="Add real Boron-Doped Diamond ($77) to Ngolo's Shoppe Basket">🛒 BDD $77</button>`
+          : isA && v.electrode === 'platinum'
+          ? `<button class="ctrl-btn gold-cta sel-head-btn" data-shoppe-add="platinum" title="Add real 99.95% Platinum Electrode ($19) to Ngolo's Shoppe Basket">🛒 Pt $19</button>`
+          : ''
+      }
+      ${removeBtn(key)}
+    `;
+
     buttons = `
-      <button class="ctrl-btn ${v.foilWrapped ? 'danger-btn' : ''}" data-act="toggle_foil" data-target="B">${v.foilWrapped ? '✕ Remove Foil' : '+ Wrap Foil'}</button>
+      <div class="sel-group">
+        <span class="sel-g-lbl">Foil &amp; Sleeve</span>
+        <div class="sel-seg">
+          ${
+            v.foilWrapped
+              ? `<label class="sel-slider ${rimWarn ? 'warn' : ''}" title="Foil wrap height — 2D Poisson Rim |E| = ${pm!.peakAirFieldKvMm.toFixed(2)} / ${pm!.airBreakdownThresholdKvMm.toFixed(1)} kV/mm">Foil <span class="sel-foil-pct">${v.foilHeightPct}%</span> <input type="range" min="40" max="95" step="1" value="${v.foilHeightPct}" data-foil-slider="${target}"></label>
+                 <button class="ctrl-btn ${v.plasticInsulated ? 'active' : ''}" data-act="toggle_insulation" data-target="${target}" title="Toggle dry folded plastic sleeve">${v.plasticInsulated ? '✓ Sleeve ON' : '+ Sleeve'}</button>
+                 <button class="ctrl-btn danger-btn sel-x" data-act="toggle_foil" data-target="${target}" title="Remove aluminum foil">✕</button>`
+              : `<button class="ctrl-btn" data-act="toggle_foil" data-target="${target}">+ Wrap Foil</button>`
+          }
+        </div>
+      </div>
+
+      <div class="sel-group">
+        <span class="sel-g-lbl">Batch Volume</span>
+        <div class="sel-seg">
+          ${[150, 250, 350, 600]
+            .map(
+              (vol) =>
+                `<button class="ctrl-btn ${v.volumeMl === vol ? 'active' : ''}" data-act="set_volume" data-target="${target}" data-volume="${vol}">${vol}</button>`
+            )
+            .join('')}
+        </div>
+      </div>
+
+      <div class="sel-group">
+        <span class="sel-g-lbl">Water</span>
+        <div class="sel-seg">
+          ${
+            isA
+              ? `<button class="ctrl-btn ${v.waterType === 'distilled' ? 'active' : ''}" data-act="fill_water" data-target="A" data-water="distilled">Distilled</button>
+                 <button class="ctrl-btn ${v.waterType === 'co2_distilled' ? 'active' : ''}" data-act="fill_water" data-target="A" data-water="co2_distilled">CO₂</button>`
+              : `<button class="ctrl-btn ${v.waterType === 'tap' ? 'active' : ''}" data-act="fill_water" data-target="B" data-water="tap">Tap</button>
+                 <button class="ctrl-btn ${v.waterType === 'distilled' ? 'active' : ''}" data-act="fill_water" data-target="B" data-water="distilled">Distilled</button>`
+          }
+          ${v.waterType ? `<button class="ctrl-btn danger-btn sel-x" data-act="empty_water" data-target="${target}" title="Empty water">✕</button>` : ''}
+        </div>
+      </div>
+
       ${
-        v.foilWrapped
-          ? `<label class="sel-slider ${rimWarn ? 'warn' : ''}" title="Foil wrap height (keep below ${maxSafe}% at HV for dry rim!)">Foil ${v.foilHeightPct}% <input type="range" min="40" max="95" step="5" value="${v.foilHeightPct}" data-foil-slider="B"></label>
-             <button class="ctrl-btn ${v.plasticInsulated ? 'danger-btn' : ''}" data-act="toggle_insulation" data-target="B">${v.plasticInsulated ? '✕ Remove Sleeve' : '+ Add Sleeve'}</button>`
+        v.electrode || (otherV.type && otherV.electrode)
+          ? `<div class="sel-group">
+              <span class="sel-g-lbl">Electrode</span>
+              <div class="sel-seg">
+                ${
+                  v.electrode
+                    ? `<button class="ctrl-btn accent-btn" data-act="toggle_dip_electrode" data-target="${target}">${v.electrodeDipped ? '⬆ Withdraw' : '⬇ Dip'}</button>`
+                    : ''
+                }
+                ${
+                  isA && v.electrode
+                    ? `<button class="ctrl-btn ${v.electrodeDepth === 'deep' ? 'danger-btn' : ''}" data-act="set_electrode_depth" data-target="A" data-depth="${v.electrodeDepth === 'shallow' ? 'deep' : 'shallow'}">${v.electrodeDepth === 'shallow' ? '2mm' : '25mm!'}</button>`
+                    : ''
+                }
+                ${otherV.type && (v.electrode || otherV.electrode) ? `<button class="ctrl-btn gold-cta" data-act="swap_electrodes" title="Swap Electrodes A ↔ B">⇄ Swap</button>` : ''}
+                ${v.electrode ? `<button class="ctrl-btn danger-btn sel-x" data-act="remove_electrode" data-target="${target}" title="Remove electrode">✕</button>` : ''}
+              </div>
+            </div>`
           : ''
       }
-      ${[250, 350, 600]
-        .map(
-          (vol) =>
-            `<button class="ctrl-btn ${v.volumeMl === vol ? 'active' : ''}" data-act="set_volume" data-target="B" data-volume="${vol}">${vol}mL</button>`
-        )
-        .join('')}
-      <button class="ctrl-btn ${v.waterType === 'tap' ? 'active' : ''}" data-act="fill_water" data-target="B" data-water="tap">Tap H₂O</button>
-      <button class="ctrl-btn ${v.waterType === 'distilled' ? 'active' : ''}" data-act="fill_water" data-target="B" data-water="distilled">Distilled</button>
-      ${v.waterType ? `<button class="ctrl-btn danger-btn" data-act="empty_water" data-target="B">✕ Empty</button>` : ''}
+
       ${
-        v.electrode
-          ? `<button class="ctrl-btn accent-btn" data-act="toggle_dip_electrode" data-target="B">${v.electrodeDipped ? '⬆ Withdraw Elec B' : '⬇ Dip Elec B'}</button>
-             <button class="ctrl-btn danger-btn" data-act="remove_electrode" data-target="B">✕ Elec</button>`
+        isA && !view.circuit.hyperReady
+          ? `<div class="sel-group">
+              <span class="sel-g-lbl">Lift Cycle</span>
+              <div class="sel-seg">
+                <button class="ctrl-btn gold-cta" data-act="${v.lifted ? 'lower_vessel' : 'lift_vessel'}">${v.lifted ? '⬇ Lower Onto Foil' : '⬆ Lift Off Foil'}</button>
+              </div>
+            </div>`
           : ''
       }
-      ${view.vesselA.type && (v.electrode || view.vesselA.electrode) ? `<button class="ctrl-btn gold-cta" data-act="swap_electrodes">⇄ Swap Elec A↔B</button>` : ''}
-      ${removeBtn('vesselB')}
     `;
   } else if (key === 'meter' && view.benchTools.meter) {
-    title = 'Selected: 1 µF Series Cap Multimeter (1 mV = 1 nC)';
+    title = '📟 1 µF Series Cap Multimeter <span class="sel-meta">1 mV = 1 nC</span>';
+    headExtras = removeBtn('meter');
     buttons = `
-      <button class="ctrl-btn gold-cta" data-act="measure_charge_cup" data-target="A">📟 Measure Vessel A</button>
-      ${view.vesselB.type ? `<button class="ctrl-btn danger-btn" data-act="measure_charge_cup" data-target="B">📟 Measure Vessel B</button>` : ''}
-      ${removeBtn('meter')}
+      <div class="sel-seg">
+        <button class="ctrl-btn gold-cta" data-act="measure_charge_cup" data-target="A">📟 Measure Vessel A</button>
+        ${view.vesselB.type ? `<button class="ctrl-btn danger-btn" data-act="measure_charge_cup" data-target="B">📟 Measure Vessel B</button>` : ''}
+      </div>
     `;
   } else if (key === 'ground' && view.benchTools.ground) {
-    title = 'Selected: Earth Ground Soil ⏚';
-    buttons = `<button class="ctrl-btn gold-cta" data-act="ground_foil">⏚ Ground Foil &amp; Measure 1µF Pulse</button>${removeBtn('ground')}`;
+    title = '🪴 Earth Ground Soil ⏚';
+    headExtras = removeBtn('ground');
+    buttons = `<div class="sel-seg"><button class="ctrl-btn gold-cta" data-act="ground_foil">⏚ Ground Foil &amp; Measure 1µF Pulse</button></div>`;
   } else if (key === 'preserve' && view.benchTools.preserve) {
-    title = 'Selected: Bottling & Burial Tray';
+    title = '🍾 Bottling &amp; Burial Tray';
+    headExtras = `<button class="ctrl-btn gold-cta sel-head-btn" data-shoppe-open="preserve">🛒 Buy Real</button>${removeBtn('preserve')}`;
     buttons = `
-      <button class="ctrl-btn accent-btn" data-act="bottle_bw">Pour 350mL BW</button>
-      <button class="ctrl-btn gold-cta" data-act="seal_vinolok">Seal Vinolok</button>
-      <button class="ctrl-btn" data-act="fill_dropper">30mL Dropper</button>
-      <button class="ctrl-btn danger-btn" data-act="bottle_cw">Pour CW HDPE</button>
-      <button class="ctrl-btn" data-act="add_silicone_oil">Silicone Oil</button>
-      <button class="ctrl-btn" data-act="seal_cw_teflon">Teflon Tape</button>
-      <button class="ctrl-btn gold-cta" data-act="bury_cw">Bury CW</button>
-      <button class="ctrl-btn gold-cta" data-shoppe-open="preserve" title="Order real Dropper ($5), Spray ($7), or Charged Water ($39) from Ngolo's Shoppe">🛒 Buy Real</button>
-      ${removeBtn('preserve')}
+      <div class="sel-group">
+        <span class="sel-g-lbl">Blessed (−)</span>
+        <div class="sel-seg">
+          <button class="ctrl-btn accent-btn" data-act="bottle_bw">Pour BW</button>
+          <button class="ctrl-btn gold-cta" data-act="seal_vinolok">Seal Vinolok</button>
+          <button class="ctrl-btn" data-act="fill_dropper">Dropper</button>
+        </div>
+      </div>
+      <div class="sel-group">
+        <span class="sel-g-lbl">Cursed (+) Disposal</span>
+        <div class="sel-seg">
+          <button class="ctrl-btn danger-btn" data-act="bottle_cw">Pour CW</button>
+          <button class="ctrl-btn" data-act="add_silicone_oil">Silicone Oil</button>
+          <button class="ctrl-btn" data-act="seal_cw_teflon">Teflon</button>
+          <button class="ctrl-btn gold-cta" data-act="bury_cw">Bury</button>
+        </div>
+      </div>
     `;
   } else {
     selectionBar.hidden = true;
@@ -579,11 +679,15 @@ function renderSelectionBar(key: ItemKey | null) {
     return;
   }
 
-  const nextSelHtml = `<span class="sel-title">${title}</span><div class="sel-btns">${buttons}</div><button class="mini-btn" id="btn-close-sel">✕</button>`;
+  const nextSelHtml = `<div class="sel-head"><span class="sel-title">${title}</span><div class="sel-head-actions">${headExtras}<button class="mini-btn" id="btn-close-sel" title="Close">✕</button></div></div><div class="sel-groups">${buttons}</div>`;
   if (nextSelHtml !== lastSelectionHtml) {
     lastSelectionHtml = nextSelHtml;
     selectionBar.innerHTML = nextSelHtml;
     document.getElementById('btn-open-diode')?.addEventListener('click', openDiodeModal);
+    document.getElementById('btn-sel-efield')?.addEventListener('click', () => {
+      audio.playClipSnap();
+      efieldLab.open(true);
+    });
     document.getElementById('btn-close-sel')?.addEventListener('click', () => {
       viewport.selectedItem = null;
       selectionBar.hidden = true;
@@ -1038,6 +1142,51 @@ document.addEventListener('click', (e) => {
   }
 });
 
+// Live real-time feedback while dragging the foil height slider (updates %, C, |E|, and bench visual without interrupting drag!)
+document.addEventListener('input', (e) => {
+  const slider = (e.target as HTMLElement)?.closest<HTMLInputElement>('[data-foil-slider]');
+  if (!slider) return;
+  const target: 'A' | 'B' = slider.dataset.foilSlider === 'B' ? 'B' : 'A';
+  const pct = Math.max(40, Math.min(95, Math.round(Number(slider.value) || 65)));
+  const v = target === 'B' ? state.vesselB : state.vesselA;
+  if (!v.type || !v.foilWrapped) return;
+
+  // Update percentage label immediately in place
+  const labelEl = slider.closest('.sel-slider');
+  const pctSpan = labelEl?.querySelector('.sel-foil-pct');
+  if (pctSpan) pctSpan.textContent = `${pct}%`;
+
+  // Live preview of foil height on the workbench canvas + live 2D Poisson C & |E| readout!
+  v.foilHeightPct = pct;
+  const view = engine.viewFor(state);
+  viewport.syncState(view, engine.getGuidedStep(view));
+
+  const pm = engine.getCachedPoissonMetrics({
+    vessel: v.type,
+    volumeMl: v.volumeMl,
+    foilHeightPct: pct,
+    sleeved: v.plasticInsulated,
+    voltageV: view.volts || 1500,
+    topology: target === 'B' || view.circuit.hyperReady || view.vesselB.type !== null ? 'dual' : 'single',
+    humidity: view.environment.humidity,
+    electrodeDepth: v.electrodeDepth,
+  });
+  labelEl?.classList.toggle('warn', pm.rimCoronaRisk !== 'safe');
+  const metaEl = selectionBar.querySelector('.sel-meta');
+  if (metaEl) {
+    const cStr = pm.capacitancePf >= 1000 ? `${pm.capacitanceNf.toFixed(2)} nF` : `${pm.capacitancePf.toFixed(0)} pF`;
+    metaEl.textContent = `${v.volumeMl} mL · ${cStr} · |E| ${pm.peakAirFieldKvMm.toFixed(1)} kV/mm`;
+  }
+  const riskEl = selectionBar.querySelector('.sel-risk');
+  if (riskEl) {
+    riskEl.textContent =
+      pm.rimCoronaRisk === 'flashover' ? '⚡ FLASHOVER' : pm.rimCoronaRisk === 'corona' ? '⚠ CORONA' : 'SAFE';
+    riskEl.className = `sel-risk ${
+      pm.rimCoronaRisk === 'flashover' ? 'danger' : pm.rimCoronaRisk === 'corona' ? 'warn' : 'ok'
+    }`;
+  }
+});
+
 document.addEventListener('change', (e) => {
   const slider = (e.target as HTMLElement)?.closest<HTMLInputElement>('[data-foil-slider]');
   if (slider) {
@@ -1099,11 +1248,36 @@ const setStepCardCollapsed = (collapsed: boolean) => {
   requestAnimationFrame(() => viewport.resize());
 };
 
+const viewMenuBtn = document.getElementById('btn-view-menu');
+const viewMenuPop = document.getElementById('view-menu-popover');
+const closeViewMenu = () => {
+  if (viewMenuPop) viewMenuPop.hidden = true;
+  viewMenuBtn?.classList.remove('active-cyan');
+  viewMenuBtn?.setAttribute('aria-expanded', 'false');
+};
+viewMenuBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!viewMenuPop) return;
+  const open = Boolean(viewMenuPop.hidden);
+  viewMenuPop.hidden = !open;
+  viewMenuBtn.classList.toggle('active-cyan', open);
+  viewMenuBtn.setAttribute('aria-expanded', String(open));
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!viewMenuPop || viewMenuPop.hidden) return;
+  const t = e.target as HTMLElement;
+  if (!t.closest('#view-menu-popover') && !t.closest('#btn-view-menu')) {
+    closeViewMenu();
+  }
+});
+
 const graphBtn = document.getElementById('btn-graph');
 const toggleGraph = (forceShow?: boolean) => {
   const show = typeof forceShow === 'boolean' ? forceShow : Boolean(graphPanel.hidden);
   graphPanel.hidden = !show;
   graphBtn?.classList.toggle('active-cyan', show);
+  const st = graphBtn?.querySelector('.vm-state');
+  if (st) st.textContent = show ? 'ON' : 'OFF';
   if (show && window.innerWidth <= 767) {
     setStepCardCollapsed(true);
   }
@@ -1301,8 +1475,10 @@ const zoomBtn = document.getElementById('btn-zoom');
 const syncZoomLabel = () => {
   if (zoomBtn) {
     const pct = Math.round(viewport.getZoom() * 100);
-    zoomBtn.textContent = pct === 100 ? '🔍' : `🔍${pct}%`;
-    zoomBtn.title = `Workbench Zoom: ${pct}% (click to cycle or scroll mouse wheel)`;
+    const st = zoomBtn.querySelector('.vm-state');
+    if (st) st.textContent = `${pct}%`;
+    zoomBtn.classList.toggle('active-cyan', pct !== 100);
+    zoomBtn.title = `Workbench Zoom: ${pct}% (click to cycle or scroll/pinch)`;
   }
 };
 zoomBtn?.addEventListener('click', () => {
@@ -1318,25 +1494,28 @@ document.getElementById('btn-music')!.addEventListener('click', (e) => {
   audio.ensure();
   const res = audio.cycleMusicMode();
   const b = e.currentTarget as HTMLElement;
-  const parts = String(res.label || '🥁 Handpan').split(' ');
-  const icon = parts.shift() || '🎵';
-  const rest = parts.join(' ');
-  b.innerHTML = rest ? `${icon}<span class="btn-lbl"> ${rest}</span>` : icon;
-  b.className = `pill-btn ${res.enabled ? 'active-cyan' : ''}`;
+  const cleanName = String(res.label || 'Off').replace(/^[^\w]+/u, '').trim() || 'Off';
+  const st = b.querySelector('.vm-state');
+  if (st) st.textContent = res.enabled ? cleanName : 'OFF';
+  b.className = `vm-item ${res.enabled ? 'active-cyan' : ''}`;
 });
 
 document.getElementById('btn-sfx')!.addEventListener('click', (e) => {
   const next = !audio.sfxMuted;
   audio.setSfxMuted(next);
   const b = e.currentTarget as HTMLElement;
-  b.textContent = next ? '🔇' : '🔊';
-  b.className = `pill-btn ${next ? '' : 'active-cyan'}`;
+  const st = b.querySelector('.vm-state');
+  if (st) st.textContent = next ? 'MUTED' : 'ON';
+  b.className = `vm-item ${next ? '' : 'active-cyan'}`;
 });
 
 document.getElementById('btn-labels')!.addEventListener('click', (e) => {
   showLabels = !showLabels;
   viewport.setShowLabels(showLabels);
-  (e.currentTarget as HTMLElement).className = `pill-btn ${showLabels ? 'active-cyan' : ''}`;
+  const b = e.currentTarget as HTMLElement;
+  const st = b.querySelector('.vm-state');
+  if (st) st.textContent = showLabels ? 'ON' : 'OFF';
+  b.className = `vm-item ${showLabels ? 'active-cyan' : ''}`;
 });
 
 document.getElementById('btn-collapse-step')!.addEventListener('click', (e) => {
@@ -1387,6 +1566,10 @@ document.getElementById('btn-shoppe')?.addEventListener('click', openShoppeModal
 document.getElementById('btn-compare')?.addEventListener('click', () => {
   audio.playClipSnap();
   compareLab.open();
+});
+document.getElementById('btn-efield')?.addEventListener('click', () => {
+  audio.playClipSnap();
+  efieldLab.open(true);
 });
 document.getElementById('btn-close-shoppe')?.addEventListener('click', () => {
   document.getElementById('shoppe-modal')!.hidden = true;
@@ -1441,7 +1624,9 @@ window.addEventListener('keydown', (e) => {
     document.getElementById('report-modal')!.hidden = true;
     document.getElementById('shoppe-modal')!.hidden = true;
     document.getElementById('changelog-modal')!.hidden = true;
+    closeViewMenu();
     compareLab.close();
+    efieldLab.close();
   } else if (e.key === 'm' || e.key === 'M') {
     audio.setSfxMuted(!audio.sfxMuted);
   }

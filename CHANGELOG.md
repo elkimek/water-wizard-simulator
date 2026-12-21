@@ -2,6 +2,18 @@
 
 All notable changes to **Water Wizard Studio** are documented in this file.
 
+## [3.4.0] - 2026-12-21
+### Added
+- **🧲 2D Axisymmetric Electrostatic Poisson/Laplace Solver & E-Field Lab** (`src/core/poissonSolver.ts`, `src/ui/efieldModal.ts`):
+  - Solves cylindrical `∇ · (ε(r, z) ∇φ) = 0` on a `68×92` conservative finite-volume grid via Red-Black SOR in `~3–5 ms`.
+  - Interactive mirrored beaker cutaway showing `|E|` (kV/mm) and Potential `φ` (V) heatmaps, marching-squares equipotential contours, electric field arrows, folded dry sleeve & humid rim moisture layers, peak corona/flashover marker, and a live `(r, z)` hover/touch probe.
+- **Unified Physics Wiring (`src/core/physics.ts`, `src/core/compare.ts`):**
+  - Replaced hardcoded foil `%` cutoffs and heuristic capacitance scaling with memoized `getCachedPoissonMetrics()` directly powering the main workbench and `⚖️ Compare` lab — including real middle-zone **Corona Loss** (air ionization bleed + extra ozone before full flashover).
+- **Studio UI Polish (`index.html`, `src/styles.css`, `src/main.ts`):**
+  - Decluttered the top-right bar from 13 pills into 3 clean groups + a floating `⚙️ View & Audio` popover (Graph, Music, SFX, Labels, Zoom) with zero overflow on phones and desktops.
+  - Redesigned the Vessel Selection Bar into clean labeled groups (`Foil & Sleeve`, `Batch Volume`, `Water`, `Electrode`) with live `1%` Foil dragging (`C`, `|E|`, `SAFE/CORONA/FLASHOVER` updating in real time) and a direct `🧲 E-Field` shortcut.
+  - Scaled the bottom Supply Shelf evenly across wide (`>= 1600px`) and ultrawide (`>= 2200px`) displays with larger hardware icons.
+
 ## [3.3.0] - 2026-12-20
 ### Added
 - **Full Mobile & Tablet Touch Optimization (`index.html`, `src/styles.css`, `src/main.ts`, `src/viewport/studioViewport.ts`):**

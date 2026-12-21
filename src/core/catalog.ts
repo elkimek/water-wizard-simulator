@@ -15,7 +15,7 @@ import type {
 export const ENGINE_META = {
   id: 'water-wizard-simulator',
   name: 'Water Wizard Simulator',
-  version: '3.3.0',
+  version: '3.4.0',
   tickRate: 20,
   minPlayers: 1,
   maxPlayers: 1,

@@ -8,6 +8,7 @@ import {
   WATER_SPECS,
 } from './catalog.ts';
 import { analyzeCircuit, hasWireBetween } from './circuit.ts';
+import { getCachedPoissonMetrics, type PoissonMetrics } from './poissonSolver.ts';
 import type {
   LabAction,
   LabView,
@@ -280,62 +281,82 @@ function stepPhysics(state: WorldState, dtSec: number) {
     return;
   }
 
-  // Hazard 3: Dielectric Breakdown (e.g. 30 µm plastic bag at 1,500 V+) & HV Rim Flashover (foil too close to glass rim!)
-  for (const [label, v] of [
-    ['Vessel A', state.vesselA],
-    ['Vessel B', state.vesselB],
+  // Hazard 3: Unified 2D Axisymmetric Poisson Solver — Wall Dielectric Breakdown, HV Rim Flashover & Corona Loss!
+  const topology: 'single' | 'dual' = circuit.hyperReady ? 'dual' : 'single';
+  const poissonMetrics: { A: PoissonMetrics | null; B: PoissonMetrics | null } = { A: null, B: null };
+
+  for (const [tag, label, v] of [
+    ['A', 'Vessel A', state.vesselA],
+    ['B', 'Vessel B', state.vesselB],
   ] as const) {
     if (!v.type || !v.foilWrapped || !v.electrodeDipped) continue;
     const spec = VESSEL_SPECS[v.type];
-    if (volts > spec.breakdownVolts) {
+    const pm = getCachedPoissonMetrics({
+      vessel: v.type,
+      volumeMl: v.volumeMl,
+      foilHeightPct: v.foilHeightPct,
+      sleeved: v.plasticInsulated,
+      voltageV: volts,
+      topology,
+      humidity: state.environment.humidity,
+      electrodeDepth: v.electrodeDepth,
+    });
+    poissonMetrics[tag] = pm;
+
+    if (pm.wallBreakdown) {
       state.power.isOn = false;
       v.boundChargeNc = 0;
       triggerHazard(
         state,
         'arc',
         14,
-        `DIELECTRIC BREAKDOWN! ${volts.toLocaleString()} V punched through ${spec.name} (rated ~${spec.breakdownVolts} V). Switch to Thin Borosilicate Glass!`
+        `DIELECTRIC BREAKDOWN on ${label}! Wall stress reached ${pm.wallFieldKvMm.toFixed(1)} kV/mm (exceeds ${spec.name} ${pm.wallBreakdownLimitKvMm} kV/mm limit). Switch to Thin Borosilicate Glass!`
       );
       return;
     }
-    const maxSafeFoil = volts >= 12000 ? 78 : volts >= 1500 ? 85 : 96;
-    if (v.foilHeightPct >= maxSafeFoil) {
+    if (pm.rimCoronaRisk === 'flashover') {
       state.power.isOn = false;
       v.boundChargeNc = 0;
       triggerHazard(
         state,
         'arc',
         10,
-        `HV RIM FLASHOVER on ${label}! Foil wrap at ${v.foilHeightPct}% leaves too little dry glass rim at ${volts.toLocaleString()} V — lower foil height below ${maxSafeFoil}%!`
+        `HV RIM FLASHOVER on ${label}! 2D E-Field hit ${pm.peakAirFieldKvMm.toFixed(2)} kV/mm at ${v.foilHeightPct}% foil (limit ${pm.airBreakdownThresholdKvMm.toFixed(1)} kV/mm, dry creepage ${pm.dryCreepageMm} mm) — lower foil height or add a dry folded sleeve!`
       );
       return;
     }
   }
 
-  // Ozone buildup above 3 kV (#448)
-  if (volts >= 3000 && state.power.type) {
-    state.safety.ozoneLevel = Math.min(
-      100,
-      state.safety.ozoneLevel + POWER_SPECS[state.power.type].ozoneRate * dt * 8
-    );
+  const coronaActive =
+    poissonMetrics.A?.rimCoronaRisk === 'corona' || poissonMetrics.B?.rimCoronaRisk === 'corona';
+
+  // Ozone buildup above 3 kV (#448), accelerated when corona discharge is active at the foil rim
+  if ((volts >= 3000 || coronaActive) && state.power.type) {
+    const baseOzone = POWER_SPECS[state.power.type].ozoneRate * dt * 8;
+    const coronaOzone = coronaActive ? dt * 0.45 : 0;
+    state.safety.ozoneLevel = Math.min(100, state.safety.ozoneLevel + baseOzone + coronaOzone);
   }
 
-  // Humidity moisture bridge leakage over bare foil (#400, #560)
+  // Humidity moisture bridge leakage over bare foil (#400, #560) + middle corona air-loss zone
   const leakA = humid && !state.vesselA.plasticInsulated ? 0.85 : humid ? 0.22 : 0.02;
+  const coronaEff = coronaActive ? 0.65 : 1.0;
 
   // Mode A: 2-Vessel Cross-Wired Hypercharging (Weekly Wizard #6 — works at 9V, 1.5kV, 12-20kV!)
   if (circuit.hyperReady) {
-    const specA = VESSEL_SPECS[state.vesselA.type!];
-    const specB = VESSEL_SPECS[state.vesselB.type!];
     const eSpecA = ELECTRODE_SPECS[state.vesselA.electrode!];
     const leakB = humid && !state.vesselB.plasticInsulated ? 0.85 : humid ? 0.22 : 0.02;
     const groundLoopFactor = circuit.directGroundLoop ? 0.3 : 1.0;
-    const insulationEff = Math.max(0.08, (1 - Math.max(leakA, leakB)) * groundLoopFactor);
+    const insulationEff = Math.max(0.08, (1 - Math.max(leakA, leakB)) * groundLoopFactor * coronaEff);
 
-    const capA = specA.capacitanceNf * Math.pow(state.vesselA.volumeMl / 350, 0.67) * (state.vesselA.foilHeightPct / 65);
-    const capB = specB.capacitanceNf * Math.pow(state.vesselB.volumeMl / 350, 0.67) * (state.vesselB.foilHeightPct / 65);
+    // Geometry-true cylindrical + fringing capacitance directly from 2D axisymmetric Poisson solver!
+    const capA =
+      poissonMetrics.A?.capacitanceNf ??
+      VESSEL_SPECS[state.vesselA.type!].capacitanceNf;
+    const capB =
+      poissonMetrics.B?.capacitanceNf ??
+      VESSEL_SPECS[state.vesselB.type!].capacitanceNf;
     const cEffNf = (capA * capB) / (capA + capB);
-    const rateNcPerSec = volts * cEffNf * 18.5 * insulationEff;
+    const rateNcPerSec = volts * cEffNf * 1.42 * insulationEff;
     const maxCapUcL =
       volts >= 20000
         ? 25000
@@ -371,6 +392,13 @@ function stepPhysics(state: WorldState, dtSec: number) {
         'warn',
         'GROUND-LOOP LEAK: Direct earth wire on foil during 2-vessel mode bleeds ~70% charge! Unclip earth wire (or put 1 µF cap in series).'
       );
+    } else if (coronaActive && state.tick % 40 === 0) {
+      const peakE = Math.max(poissonMetrics.A?.peakAirFieldKvMm ?? 0, poissonMetrics.B?.peakAirFieldKvMm ?? 0);
+      logEvent(
+        state,
+        'warn',
+        `RIM CORONA LOSS (${peakE.toFixed(2)} kV/mm near air breakdown): air ionization at the foil edge is bleeding ~35% current & generating ozone. Lower foil height or add a folded sleeve!`
+      );
     } else if (humid && (!state.vesselA.plasticInsulated || !state.vesselB.plasticInsulated) && state.tick % 40 === 0) {
       logEvent(
         state,
@@ -383,10 +411,11 @@ function stepPhysics(state: WorldState, dtSec: number) {
 
   // Mode B: 1-Vessel Classic Capacitor Loading (Lift & Ground)
   if (circuit.classicReady) {
-    const vSpec = VESSEL_SPECS[state.vesselA.type!];
     const eSpec = ELECTRODE_SPECS[state.vesselA.electrode!];
-    const capA = vSpec.capacitanceNf * Math.pow(state.vesselA.volumeMl / 350, 0.67) * (state.vesselA.foilHeightPct / 65);
-    const targetBound = circuit.elecAPol * volts * capA * (1 - leakA);
+    const capA =
+      poissonMetrics.A?.capacitanceNf ??
+      VESSEL_SPECS[state.vesselA.type!].capacitanceNf;
+    const targetBound = circuit.elecAPol * volts * capA * (1 - leakA) * coronaEff;
     const alpha = 1 - Math.exp(-dt * 2.6);
     state.vesselA.boundChargeNc += (targetBound - state.vesselA.boundChargeNc) * alpha;
     state.chargeDurationSec += dt;
@@ -405,7 +434,13 @@ function stepPhysics(state: WorldState, dtSec: number) {
       state.measurement.meterMode = 'stray';
     }
 
-    if (humid && !state.vesselA.plasticInsulated && state.tick % 40 === 0) {
+    if (coronaActive && state.tick % 40 === 0) {
+      logEvent(
+        state,
+        'warn',
+        `RIM CORONA LOSS (${(poissonMetrics.A?.peakAirFieldKvMm ?? 0).toFixed(2)} kV/mm): lower foil height or add a dry folded plastic sleeve!`
+      );
+    } else if (humid && !state.vesselA.plasticInsulated && state.tick % 40 === 0) {
       logEvent(
         state,
         'warn',
@@ -749,17 +784,28 @@ export function applyAction(
     case 'set_foil_height': {
       const target = action.target || 'A';
       const v = target === 'B' ? state.vesselB : state.vesselA;
-      if (!v.foilWrapped) break;
+      if (!v.foilWrapped || !v.type) break;
       const pct = Math.max(40, Math.min(95, Math.round(action.heightPct || 65)));
       v.foilHeightPct = pct;
       const volts = getEffectiveVoltage(state);
-      const maxSafe = volts >= 12000 ? 78 : volts >= 1500 ? 85 : 96;
+      const pm = getCachedPoissonMetrics({
+        vessel: v.type,
+        volumeMl: v.volumeMl,
+        foilHeightPct: pct,
+        sleeved: v.plasticInsulated,
+        voltageV: volts,
+        topology: state.mode === 'hypercharge' || state.vesselB.type !== null ? 'dual' : 'single',
+        humidity: state.environment.humidity,
+        electrodeDepth: v.electrodeDepth,
+      });
       logEvent(
         state,
-        pct >= maxSafe ? 'warn' : 'info',
-        pct >= maxSafe
-          ? `Vessel ${target} foil wrap set to ${pct}% — WARNING: dry rim is too short for ${volts.toLocaleString()} V (flashover risk)!`
-          : `Vessel ${target} foil wrap height set to ${pct}% (${100 - pct}% dry rim clearance).`
+        pm.rimCoronaRisk !== 'safe' ? 'warn' : 'info',
+        pm.rimCoronaRisk === 'flashover'
+          ? `Vessel ${target} foil set to ${pct}% — FLASHOVER RISK (${pm.peakAirFieldKvMm.toFixed(2)} kV/mm > ${pm.airBreakdownThresholdKvMm.toFixed(1)} kV/mm)!`
+          : pm.rimCoronaRisk === 'corona'
+          ? `Vessel ${target} foil set to ${pct}% — Corona onset (${pm.peakAirFieldKvMm.toFixed(2)} kV/mm; add sleeve or lower foil).`
+          : `Vessel ${target} foil set to ${pct}% (C = ${pm.capacitancePf >= 1000 ? `${pm.capacitanceNf.toFixed(2)} nF` : `${pm.capacitancePf.toFixed(0)} pF`}, Rim |E| = ${pm.peakAirFieldKvMm.toFixed(2)} kV/mm).`
       );
       break;
     }

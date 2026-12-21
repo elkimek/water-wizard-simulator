@@ -8,6 +8,7 @@ import {
   getDiffKeys,
   runFullCompare,
 } from '../src/core/compare.ts';
+import { solveAxisymmetricPoisson } from '../src/core/poissonSolver.ts';
 import type { LabAction, ProtocolId } from '../src/core/types.ts';
 
 function run(actions: LabAction[], protocol: ProtocolId = 'classic_9v_bag') {
@@ -443,7 +444,58 @@ for (const pid of [
     assert.equal(extracted.power, 'zapper');
   }
 
-  console.log('[PASS] All 12 failure & hazard invariants + 5 audit fixes + symmetric hypercharging + monotonic 6-lesson guided coach + A/B Compare engine verified!');
+  // 2D Axisymmetric Poisson Electrostatic Field Solver Tests
+  {
+    const sThin = solveAxisymmetricPoisson({
+      vessel: 'thin_beaker',
+      volumeMl: 350,
+      foilHeightPct: 65,
+      sleeved: true,
+      voltageV: 20000,
+      topology: 'dual',
+      humidity: 'dry',
+    });
+    const sThick = solveAxisymmetricPoisson({
+      vessel: 'thick_glass',
+      volumeMl: 350,
+      foilHeightPct: 65,
+      sleeved: true,
+      voltageV: 20000,
+      topology: 'dual',
+      humidity: 'dry',
+    });
+    const sFlash = solveAxisymmetricPoisson({
+      vessel: 'thin_beaker',
+      volumeMl: 350,
+      foilHeightPct: 90,
+      sleeved: false,
+      voltageV: 20000,
+      topology: 'dual',
+      humidity: 'dry',
+    });
+    const sBagHv = solveAxisymmetricPoisson({
+      vessel: 'plastic_bag',
+      volumeMl: 350,
+      foilHeightPct: 65,
+      sleeved: true,
+      voltageV: 1500,
+      topology: 'dual',
+      humidity: 'dry',
+    });
+
+    // Thin 1 mm borosilicate has ~2.8x higher capacitance than 3 mm thick glass
+    assert.ok(sThin.capacitancePf > sThick.capacitancePf * 2.5, `Expected thin (${sThin.capacitancePf}pF) > 2.5x thick (${sThick.capacitancePf}pF)`);
+    assert.equal(sThin.rimCoronaRisk, 'safe');
+    assert.equal(sThin.wallBreakdown, false);
+    // 90% bare foil at 20 kV triggers real rim flashover (> 3.0 kV/mm)
+    assert.equal(sFlash.rimCoronaRisk, 'flashover');
+    assert.ok(sFlash.peakAirFieldKvMm > 3.0);
+    // 30 µm LDPE plastic bag breaks down at 1.5 kV
+    assert.equal(sBagHv.wallBreakdown, true);
+    assert.ok(sBagHv.wallFieldKvMm > sBagHv.wallBreakdownLimitKvMm);
+  }
+
+  console.log('[PASS] All 12 failure & hazard invariants + 5 audit fixes + symmetric hypercharging + monotonic 6-lesson guided coach + A/B Compare + 2D Poisson E-Field Solver verified!');
 }
 
 console.log('ALL PHASE 1 TESTS PASSED.');

@@ -178,11 +178,11 @@ export const COMPARE_BATTLES: CompareBattlePreset[] = [
   },
   {
     id: 'foil_flashover',
-    label: '🔥 Foil Height 65% vs 86% (HV Rim Flashover)',
-    summary: 'Higher foil boosts capacitance until it arcs over the glass rim (#560).',
+    label: '🔥 20 kV Foil 65% Sleeved vs 90% Bare (Rim Flashover)',
+    summary: 'At 20 kV, raising bare foil near the glass rim spikes |E| past 3.0 kV/mm (#560).',
     durationSec: 120,
-    rigA: { ...COMPARE_BASE_PRESETS.hyper_oh.config, foilHeightA: 65, foilHeightB: 65 },
-    rigB: { ...COMPARE_BASE_PRESETS.hyper_oh.config, foilHeightA: 86, foilHeightB: 65 },
+    rigA: { ...COMPARE_BASE_PRESETS.hyper_hcoo.config, foilHeightA: 65, foilHeightB: 65, sleevedA: true },
+    rigB: { ...COMPARE_BASE_PRESETS.hyper_hcoo.config, foilHeightA: 90, foilHeightB: 65, sleevedA: false },
   },
   {
     id: 'super_12_vs_20',

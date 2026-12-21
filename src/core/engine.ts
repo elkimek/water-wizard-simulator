@@ -19,4 +19,5 @@ export {
   getUcPerLiter,
 } from './physics.ts';
 export { getGuidedStep, referenceRoute } from './lessons.ts';
+export { getCachedPoissonMetrics, solveAxisymmetricPoisson } from './poissonSolver.ts';
 export type * from './types.ts';

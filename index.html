@@ -41,20 +41,35 @@
     </div>
 
     <div class="quick-actions">
-      <button id="btn-shoppe" class="pill-btn shoppe-pill" title="Official Water Wizard Shoppe Basket (Supports Ngolo directly!)">🛒<span class="btn-lbl"> Basket</span></button>
-      <button id="btn-compare" class="pill-btn gold-btn" title="A/B Experiment Compare Lab — race two setups side by side!">⚖️<span class="btn-lbl"> Compare</span></button>
-      <button id="btn-undo" class="pill-btn" title="Undo Last Action (Ctrl+Z)" disabled>↩<span class="btn-lbl"> Undo</span></button>
-      <button id="btn-graph" class="pill-btn active-cyan" title="Live Charging Curve & 1 µF Oscilloscope">📈<span class="btn-lbl"> Graph</span></button>
-      <button id="btn-music" class="pill-btn active-cyan" title="Cycle Real Studio Soundtracks: Handpan (Sirenity) → Hang Solo (Idle Hands) → Crystal Sound Bath → Off">🥁<span class="btn-lbl"> Handpan</span></button>
-      <button id="btn-sfx" class="pill-btn active-cyan" title="Sound Effects (M)">🔊</button>
-      <button id="btn-labels" class="pill-btn active-cyan" title="Toggle Bench Labels">🏷</button>
-      <button id="btn-gloves" class="pill-btn" title="Dry Class-0 Electrical Gloves">🧤<span class="btn-lbl"> Gloves</span></button>
-      <button id="btn-humidity" class="pill-btn active-cyan" title="Dry vs Humid Air">💧<span class="btn-lbl"> Dry</span></button>
-      <button id="btn-grimoire" class="pill-btn gold-btn" title="Open wizard.talk Lab Guide">📖<span class="btn-lbl"> Guide</span></button>
-      <button id="btn-zoom" class="pill-btn" title="Cycle Workbench Zoom / Reset Pan (or Pinch / Scroll)">🔍</button>
-      <button id="btn-reset" class="icon-btn" title="Reset Bench">↺</button>
+      <div class="qa-group">
+        <button id="btn-compare" class="pill-btn" title="A/B Experiment Compare Lab — race two setups side by side!">⚖️<span class="btn-lbl"> Compare</span></button>
+        <button id="btn-efield" class="pill-btn" title="2D Axisymmetric Poisson E-Field Solver — inspect real electric fields &amp; rim flashover!">🧲<span class="btn-lbl"> E-Field</span></button>
+        <button id="btn-shoppe" class="pill-btn shoppe-pill" title="Official Water Wizard Shoppe Basket (Supports Ngolo directly!)">🛒<span class="btn-lbl"> Basket</span></button>
+      </div>
+      <span class="qa-sep" aria-hidden="true"></span>
+      <div class="qa-group">
+        <button id="btn-gloves" class="pill-btn" title="Dry Class-0 Electrical Gloves">🧤<span class="btn-lbl"> Gloves</span></button>
+        <button id="btn-humidity" class="pill-btn active-cyan" title="Dry vs Humid Air">💧<span class="btn-lbl"> Dry</span></button>
+      </div>
+      <span class="qa-sep" aria-hidden="true"></span>
+      <div class="qa-group">
+        <button id="btn-undo" class="icon-btn" title="Undo Last Action (Ctrl+Z)" disabled>↩</button>
+        <button id="btn-reset" class="icon-btn" title="Reset Bench">↺</button>
+        <button id="btn-grimoire" class="icon-btn" title="Open wizard.talk Lab Guide">📖</button>
+        <button id="btn-view-menu" class="icon-btn" title="View, Graph, Zoom &amp; Audio Settings" aria-haspopup="true" aria-expanded="false">⚙️</button>
+      </div>
     </div>
   </header>
+
+  <!-- Clean View & Audio Popover Menu (declutters top-right bar!) -->
+  <div id="view-menu-popover" hidden>
+    <div class="vm-title">View &amp; Audio</div>
+    <button id="btn-graph" class="vm-item active-cyan" title="Live Charging Curve &amp; 1 µF Oscilloscope"><span>📈 Live Charge Graph</span><span class="vm-state">ON</span></button>
+    <button id="btn-music" class="vm-item active-cyan" title="Cycle Real Studio Soundtracks: Handpan (Sirenity) → Hang Solo (Idle Hands) → Crystal Sound Bath → Off"><span>🥁 Music</span><span class="vm-state">Handpan</span></button>
+    <button id="btn-sfx" class="vm-item active-cyan" title="Sound Effects (M)"><span>🔊 Sound Effects</span><span class="vm-state">ON</span></button>
+    <button id="btn-labels" class="vm-item active-cyan" title="Toggle Bench Labels"><span>🏷 Bench Labels</span><span class="vm-state">ON</span></button>
+    <button id="btn-zoom" class="vm-item" title="Cycle Workbench Zoom / Reset Pan (or Pinch / Scroll)"><span>🔍 Workbench Zoom</span><span class="vm-state">100%</span></button>
+  </div>
 
   <!-- One-Click App Update Banner (shown automatically when a new deploy is available) -->
   <div id="update-banner" hidden>
@@ -108,7 +123,7 @@
 
   <!-- Subtle Creator, Version Changelog & Open-Source Credit Badge -->
   <div id="credit-pill">
-    <button id="btn-changelog" class="credit-ver-btn" title="View What's New &amp; Release Changelog">v3.3</button>
+    <button id="btn-changelog" class="credit-ver-btn" title="View What's New &amp; Release Changelog">v3.4</button>
     <span class="credit-sep">·</span>
     <span>Made by <a href="https://x.com/ElkimXOC" target="_blank" rel="noopener noreferrer" title="Elkim on X (@ElkimXOC)">@ElkimXOC</a></span>
     <span class="credit-sep">·</span>
@@ -352,6 +367,14 @@
       </div>
       <div class="modal-body">
         <div class="cl-release">
+          <div class="cl-head"><span class="cl-ver">v3.4.0</span> <span class="cl-date">2026-12-21 · 2D Poisson E-Field Solver &amp; Studio UI Polish</span></div>
+          <ul>
+            <li><strong>🧲 2D Axisymmetric Poisson E-Field Lab:</strong> Real-time finite-volume Maxwell solver (<code>∇·(ε∇φ) = 0</code>) with mirrored cutaway <code>|E|</code> &amp; <code>φ</code> heatmaps, marching-squares equipotentials, field vector arrows, interactive <code>(r, z)</code> hover/touch probe, and rim flashover hotspot markers.</li>
+            <li><strong>Unified Physics Engine:</strong> Wired geometry-based capacitance (<code>pF/nF</code>), dynamic rim flashover (dry <code>3.0 kV/mm</code> vs humid bare <code>1.9 kV/mm</code>), bulk wall dielectric breakdown, and a real middle corona-loss zone directly into the main workbench and <code>⚖️ Compare</code> lab.</li>
+            <li><strong>Studio UI Polish:</strong> Decluttered the top-right bar with a clean <code>⚙️ View &amp; Audio</code> popover, redesigned the Vessel Selection Bar into clear labeled groups with a live <code>1%</code> Foil slider &amp; <code>C / |E|</code> readout, and scaled the bottom Supply Shelf evenly across wide &amp; ultrawide monitors.</li>
+          </ul>
+        </div>
+        <div class="cl-release">
           <div class="cl-head"><span class="cl-ver">v3.3.0</span> <span class="cl-date">2026-12-20 · Mobile &amp; Tablet Touch Optimization</span></div>
           <ul>
             <li><strong>Zero-Overlap Responsive UI:</strong> Smartphones &amp; tablets now get a compact 2-row top bar, an always-visible sticky action strip (<code>⚡ Turn Power ON</code>, <code>60× Fast</code>, <code>Elec A/B</code>, <code>Lift</code>), an auto-collapsing 1-line Coach Bar with quick <code>✨ Do</code> button, and auto-hidden graph (toggleable via <code>📈</code> without overlapping instructions).</li>
@@ -510,6 +533,110 @@
           <button id="btn-cmp-load-b" class="ctrl-btn gold-cta">🟡 Put Rig B on Main Bench →</button>
         </div>
         <button id="btn-cmp-close-foot" class="ctrl-btn finish-cta">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2D Axisymmetric Electrostatic Poisson Field Lab Modal -->
+  <div id="efield-modal" class="modal" hidden>
+    <div class="modal-card efield-card">
+      <div class="modal-head">
+        <h2>🧲 2D Axisymmetric Poisson E-Field Lab — Live Maxwell Solver</h2>
+        <button id="btn-close-efield" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body efield-body">
+        <div class="ef-layout">
+          <div class="ef-canvas-col">
+            <div class="ef-view-bar">
+              <div class="btn-row">
+                <button id="btn-ef-mode-field" class="ctrl-btn active">🔥 |E| Field (kV/mm)</button>
+                <button id="btn-ef-mode-phi" class="ctrl-btn">⚡ Potential φ (V)</button>
+              </div>
+              <div class="btn-row">
+                <button id="btn-ef-contours" class="ctrl-btn active">〰 Equipotentials</button>
+                <button id="btn-ef-vectors" class="ctrl-btn active">↗ Field Arrows</button>
+              </div>
+            </div>
+            <canvas id="ef-canvas" width="580" height="410" aria-label="2D Axisymmetric Electrostatic Field Heatmap"></canvas>
+            <div id="ef-probe" class="ef-probe"></div>
+          </div>
+
+          <div class="ef-controls-col">
+            <label class="ef-ctrl">
+              <span>Scenario / Sync</span>
+              <select id="ef-preset-select"></select>
+            </label>
+
+            <div class="ef-ctrl">
+              <div class="ef-ctrl-head">
+                <span>Supply Voltage</span>
+                <strong id="ef-voltage-val" class="gold">20 kV</strong>
+              </div>
+              <input id="ef-voltage" type="range" min="9" max="25000" step="100" value="20000">
+              <div class="btn-row" style="margin-top:4px">
+                <button class="mini-btn" data-ef-volts="9">9V</button>
+                <button class="mini-btn" data-ef-volts="1500">1.5kV</button>
+                <button class="mini-btn" data-ef-volts="12000">12kV</button>
+                <button class="mini-btn" data-ef-volts="20000">20kV</button>
+              </div>
+            </div>
+
+            <div class="ef-ctrl">
+              <div class="ef-ctrl-head">
+                <span>Foil Wrap Height (Drag to see rim field spike!)</span>
+                <strong id="ef-foil-val" class="cyan">65%</strong>
+              </div>
+              <input id="ef-foil" type="range" min="40" max="95" step="1" value="65">
+            </div>
+
+            <div class="ef-grid-2">
+              <label class="ef-ctrl">
+                <span>Vessel Wall</span>
+                <select id="ef-vessel">
+                  <option value="thin_beaker">Thin Borosilicate (1 mm)</option>
+                  <option value="thick_glass">Thick Glass (3 mm)</option>
+                  <option value="plastic_bag">LDPE Bag (30 µm)</option>
+                </select>
+              </label>
+              <label class="ef-ctrl">
+                <span>Volume</span>
+                <select id="ef-volume">
+                  <option value="150">150 mL</option>
+                  <option value="250">250 mL</option>
+                  <option value="350" selected>350 mL</option>
+                  <option value="600">600 mL</option>
+                </select>
+              </label>
+              <label class="ef-ctrl">
+                <span>Topology</span>
+                <select id="ef-topology">
+                  <option value="dual">2-Vessel Series (V/2)</option>
+                  <option value="single">1-Vessel Grounded (Full V)</option>
+                </select>
+              </label>
+              <label class="ef-ctrl">
+                <span>Plastic Sleeve</span>
+                <select id="ef-sleeve">
+                  <option value="true">Folded Dry Sleeve</option>
+                  <option value="false">Bare Foil Edge</option>
+                </select>
+              </label>
+              <label class="ef-ctrl" style="grid-column:1 / -1">
+                <span>Room Air</span>
+                <select id="ef-humidity">
+                  <option value="dry">Dry Air (28% RH · 3.0 kV/mm breakdown)</option>
+                  <option value="humid">Humid Air (74% RH · moisture film!)</option>
+                </select>
+              </label>
+            </div>
+
+            <div id="ef-metrics" class="ef-metrics"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot shoppe-foot">
+        <button id="btn-ef-apply-bench" class="ctrl-btn gold-cta">⚡ Apply Geometry &amp; Foil to Main Bench →</button>
+        <button id="btn-ef-close-foot" class="ctrl-btn finish-cta">Close</button>
       </div>
     </div>
   </div>
