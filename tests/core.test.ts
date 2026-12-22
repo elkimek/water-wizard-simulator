@@ -493,6 +493,33 @@ for (const pid of [
     // 30 µm LDPE plastic bag breaks down at 1.5 kV
     assert.equal(sBagHv.wallBreakdown, true);
     assert.ok(sBagHv.wallFieldKvMm > sBagHv.wallBreakdownLimitKvMm);
+
+    // Regression test for wizard.talk #762 Post #16 (12 kV Thick 600 mL Bare Humid):
+    // Risk severity must be strictly non-decreasing as foil wraps higher (40%..95%) — never
+    // flashing over at 50% only to relax to corona at 80%!
+    const riskRank = { safe: 0, corona: 1, flashover: 2 } as const;
+    for (const cfg of [
+      { vessel: 'thick_glass' as const, volumeMl: 600, sleeved: false, voltageV: 12000, topology: 'dual' as const, humidity: 'humid' as const },
+      { vessel: 'thin_beaker' as const, volumeMl: 350, sleeved: false, voltageV: 20000, topology: 'dual' as const, humidity: 'dry' as const },
+      { vessel: 'thin_beaker' as const, volumeMl: 350, sleeved: true, voltageV: 20000, topology: 'dual' as const, humidity: 'dry' as const },
+    ]) {
+      let prevRank = 0;
+      for (let f = 40; f <= 95; f += 5) {
+        const sol = solveAxisymmetricPoisson({ ...cfg, foilHeightPct: f });
+        const curRank = riskRank[sol.rimCoronaRisk];
+        assert.ok(
+          curRank >= prevRank,
+          `Non-monotonic rim risk at foil=${f}% (${sol.rimCoronaRisk}) after rank ${prevRank} for ${JSON.stringify(cfg)}`
+        );
+        prevRank = curRank;
+      }
+    }
+    // Specifically verify 50% foil on 12 kV Thick 600 mL Bare Humid is NOT flashover (~97 mm creepage)
+    const sPost16Low = solveAxisymmetricPoisson({
+      vessel: 'thick_glass', volumeMl: 600, foilHeightPct: 50,
+      sleeved: false, voltageV: 12000, topology: 'dual', humidity: 'humid',
+    });
+    assert.equal(sPost16Low.rimCoronaRisk, 'safe');
   }
 
   // Potions / Other Liquids Physics Tests (#355, #363, #71, #487, #209)

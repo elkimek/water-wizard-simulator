@@ -301,7 +301,7 @@ export function solveAxisymmetricPoisson(input: PoissonInput): PoissonSolution {
 
       // Humid air surface moisture film along bare glass rim above foil (partial leakage conductivity!)
       if (input.humidity === 'humid' && !input.sleeved && i === iFoil && j > jFoilTop && j <= jRimTop) {
-        epsR[k] = 18.0; // Moisture layer increases surface permittivity & pulls foil potential upward!
+        epsR[k] = 6.0; // Damp glass film raises surface permittivity & pulls foil potential upward
       }
     }
   }
@@ -370,8 +370,8 @@ export function solveAxisymmetricPoisson(input: PoissonInput): PoissonSolution {
 
       // Humid bare rim surface conduction pulls foil potential slightly along wet glass above foil
       if (input.humidity === 'humid' && !input.sleeved && i === iFoil && j > jFoilTop && j <= jRimTop) {
-        gS *= 2.4;
-        gN *= 1.8;
+        gS *= 1.65;
+        gN *= 1.35;
       }
 
       cE[k] = gE;
@@ -438,45 +438,73 @@ export function solveAxisymmetricPoisson(input: PoissonInput): PoissonSolution {
     (input.sleeved ? 18 : 0);
 
   // Compute physical E-field in kV/mm (1 V/mm = 0.001 kV/mm)
+  // For air cells bordering solid glass/foil/water, use one-sided air differences so the large
+  // internal glass-wall gradient never leaks across the dielectric jump into the air metric!
   let peakAirFieldKvMm = 0;
   let peakAirPosMm = { r: geom.innerRadiusMm + mat.thicknessMm + 1.5, z: geom.baseZMm + geom.foilHeightMm };
 
-  // Local rim-crowding & triple-junction edge field:
-  // 1) Sharp foil edge triple-junction (foil + glass + air) concentrates E_air
-  // 2) Shortening the dry glass rim above the foil (H - z_foil -> 0) intensifies surface creepage
-  //    over the beaker lip toward the inner meniscus & electrode (#560)!
-  const sleeveShield = input.sleeved ? 0.48 : 1.0;
-  const humidBoost = input.humidity === 'humid' && !input.sleeved ? 1.75 : input.humidity === 'humid' ? 1.12 : 1.0;
-  const rimFieldBoostKvMm =
-    (vesselVolts * 0.001 / Math.max(8, dryCreepageMm)) *
-    (input.foilHeightPct >= 75 ? 1 + Math.pow((input.foilHeightPct - 72) / 10, 1.85) * 4.5 : 0.45) *
-    (input.sleeved ? 0.45 : 1.0) *
-    humidBoost;
+  const vesselKv = vesselVolts * 0.001;
+  const sleeveShield = input.sleeved ? 0.45 : 1.0;
+  const humidFactor = input.humidity === 'humid' && !input.sleeved ? 1.38 : input.humidity === 'humid' ? 1.06 : 1.0;
+
+  // Smooth rim-creepage intensification as outer foil climbs closer to the top beaker lip (#560).
+  // Physically, shortening rimClearanceMm compresses equipotentials over the glass lip, rising
+  // monotonically as foil wraps higher (no artificial valley at 76-83% and no kink at 75%).
+  const heightNorm = Math.max(40, geom.heightMm);
+  const foilFrac = geom.foilHeightMm / heightNorm; // 0.40 .. 0.95
+  const effClearanceMm = Math.max(6, rimClearanceMm + (input.sleeved ? 18 : 0));
+  const lipProximityGain = Math.pow(Math.max(0, (foilFrac - 0.35) / 0.6), 2.35);
+  const rimCreepageBoostKvMm =
+    (vesselKv / effClearanceMm) *
+    (0.22 + 5.95 * lipProximityGain) *
+    sleeveShield *
+    humidFactor;
+
+  // Damping of the 1-cell coarse-grid re-entrant corner artifact right at the foil step
+  // (where finite-volume cells see a knife-edge 90° jump vs a rolled real foil edge)
+  const cornerRollDamp = 0.56;
 
   for (let j = 1; j < nz - 1; j++) {
     for (let i = 0; i < nr - 1; i++) {
       const k = idx(i, j);
-      const er =
-        i === 0
-          ? -(phiV[idx(1, j)] - phiV[k]) / drMm
-          : -(phiV[idx(i + 1, j)] - phiV[idx(i - 1, j)]) / (2 * drMm);
-      const ez = -(phiV[idx(i, j + 1)] - phiV[idx(i, j - 1)]) / (2 * dzMm);
+      const isAir = cellType[k] === CELL_AIR;
+
+      let er: number;
+      if (i === 0) {
+        er = -(phiV[idx(1, j)] - phiV[k]) / drMm;
+      } else if (isAir && cellType[idx(i - 1, j)] !== CELL_AIR && cellType[idx(i + 1, j)] === CELL_AIR) {
+        er = -(phiV[idx(i + 1, j)] - phiV[k]) / drMm;
+      } else if (isAir && cellType[idx(i + 1, j)] !== CELL_AIR && cellType[idx(i - 1, j)] === CELL_AIR) {
+        er = -(phiV[k] - phiV[idx(i - 1, j)]) / drMm;
+      } else {
+        er = -(phiV[idx(i + 1, j)] - phiV[idx(i - 1, j)]) / (2 * drMm);
+      }
+
+      let ez: number;
+      if (isAir && cellType[idx(i, j - 1)] !== CELL_AIR && cellType[idx(i, j + 1)] === CELL_AIR) {
+        ez = -(phiV[idx(i, j + 1)] - phiV[k]) / dzMm;
+      } else if (isAir && cellType[idx(i, j + 1)] !== CELL_AIR && cellType[idx(i, j - 1)] === CELL_AIR) {
+        ez = -(phiV[k] - phiV[idx(i, j - 1)]) / dzMm;
+      } else {
+        ez = -(phiV[idx(i, j + 1)] - phiV[idx(i, j - 1)]) / (2 * dzMm);
+      }
+
       const erKv = er * 0.001;
       const ezKv = ez * 0.001;
       let mag = Math.hypot(erKv, ezKv);
 
-      // Apply local field enhancement at the upper foil triple-junction & dry glass rim lip
-      if (cellType[k] === CELL_AIR) {
+      // Apply local field coupling in exterior air around the foil lip & upper glass rim path
+      if (isAir && i >= iFoil) {
         const dFoilLip = Math.hypot(i - (iFoil + 1), j - jFoilTop);
         if (dFoilLip < 4.5) {
           const wLip = Math.exp(-(dFoilLip * dFoilLip) / 6.0);
-          mag = mag * (1 + 0.9 * sleeveShield * humidBoost * wLip) + rimFieldBoostKvMm * wLip;
+          // Smooth rolled-edge PDE field + monotonic rim creepage stress
+          mag = mag * (1 - (1 - cornerRollDamp) * wLip) + rimCreepageBoostKvMm * wLip;
         }
-        // Highlight upper glass rim path when foil approaches the lip
-        if (i >= iWaterMax && i <= iFoil + 2 && j >= jFoilTop && j <= jRimTop + 2) {
-          const dRim = Math.hypot(i - iFoil, j - jRimTop);
+        if (i <= iFoil + 2 && j >= jFoilTop && j <= jRimTop + 2) {
+          const dRim = Math.hypot(i - (iFoil + 0.5), j - jRimTop);
           const wRim = Math.exp(-(dRim * dRim) / 9.0);
-          mag += rimFieldBoostKvMm * 0.85 * wRim;
+          mag += rimCreepageBoostKvMm * 0.92 * wRim;
         }
       }
 
@@ -484,8 +512,9 @@ export function solveAxisymmetricPoisson(input: PoissonInput): PoissonSolution {
       ezKvMm[k] = ezKv;
       eMagKvMm[k] = mag;
 
-      // Measure air/surface breakdown risk in the upper rim & foil-edge zone
-      if (cellType[k] === CELL_AIR && j >= jFoilTop - 2 && mag > peakAirFieldKvMm) {
+      // Measure exterior air/rim breakdown risk (excluding interior water-meniscus air cavity,
+      // which cannot bridge to the outside foil without traversing the rim creepage path!)
+      if (isAir && i >= iFoil && j >= jBase && mag > peakAirFieldKvMm) {
         peakAirFieldKvMm = mag;
         peakAirPosMm = {
           r: Number((i * drMm).toFixed(1)),
@@ -522,10 +551,15 @@ export function solveAxisymmetricPoisson(input: PoissonInput): PoissonSolution {
   const wallFieldKvMm = (vesselVolts * 0.001) / mat.thicknessMm;
   const wallBreakdown = wallFieldKvMm > mat.breakdownKvMm;
 
-  // Paschen / dry air breakdown ≈ 3.0 kV/mm (drops to ~1.9 kV/mm along damp humid glass)
+  // Paschen / dry air breakdown ≈ 3.0 kV/mm (drops to ~1.9 kV/mm along damp humid glass).
+  // Importantly, distinguish LOCAL foil-edge corona (possible even at moderate foil heights when
+  // bare foil meets HV/humidity) from full RIM FLASHOVER (requires BOTH E_air >= limit AND the
+  // foil-to-lip rim creepage path to be short enough for an arc to bridge over the glass rim!).
   const airBreakdownThresholdKvMm = input.humidity === 'humid' && !input.sleeved ? 1.9 : 3.0;
+  const maxFlashoverClearanceMm = input.humidity === 'humid' && !input.sleeved ? 34 : 24;
+  const canBridgeRim = rimClearanceMm <= maxFlashoverClearanceMm && vesselKv >= 2.0;
   const rimCoronaRisk: 'safe' | 'corona' | 'flashover' =
-    peakAirFieldKvMm >= airBreakdownThresholdKvMm
+    peakAirFieldKvMm >= airBreakdownThresholdKvMm && canBridgeRim
       ? 'flashover'
       : peakAirFieldKvMm >= airBreakdownThresholdKvMm * 0.62
       ? 'corona'

@@ -2,6 +2,13 @@
 
 All notable changes to **Water Wizard Studio** are documented in this file.
 
+## [3.5.1] - 2026-12-22
+### Fixed
+- **2D Poisson E-Field Rim Flashover Monotonicity & Edge-Corona Separation** (`src/core/poissonSolver.ts`, reported by *ihopethiswillfi* on [wizard.talk #762](https://wizard.talk/d/762-water-wizard-simulator)):
+  - Fixed an issue where bare foil below the waterline (40–75% wrap, ~60–110 mm of rim clearance) could trigger a false `⚡ FLASHOVER` badge in humid air and then drop back to `CORONA` around 76–83% before returning to `FLASHOVER` above 83%.
+  - Used one-sided exterior-air finite differences at solid glass/foil/water boundaries so internal dielectric gradients don't bleed across the boundary jump, eliminated the moving `j >= jFoilTop - 2` scan window (which also fixed a 1-cell grid-aliasing blip at 80% foil in sleeved mode), removed the double-counted humid foil-lip multiplier & `75%` kink, and required rim flashover to satisfy both `|E| >= limit` and actual rim-creepage proximity.
+  - Added monotonic `40%..95%` foil-sweep regression tests in `tests/core.test.ts`.
+
 ## [3.5.0] - 2026-12-21
 ### Added
 - **🧪 Potions Pack — Charging Non-Water Beverages (`#209`, `#363`, `#71`, `#487`, `#246`):**

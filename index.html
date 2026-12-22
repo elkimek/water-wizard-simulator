@@ -123,7 +123,7 @@
 
   <!-- Subtle Creator, Version Changelog & Open-Source Credit Badge -->
   <div id="credit-pill">
-    <button id="btn-changelog" class="credit-ver-btn" title="View What's New &amp; Release Changelog">v3.5</button>
+    <button id="btn-changelog" class="credit-ver-btn" title="View What's New &amp; Release Changelog">v3.5.1</button>
     <span class="credit-sep">·</span>
     <span>Made by <a href="https://x.com/ElkimXOC" target="_blank" rel="noopener noreferrer" title="Elkim on X (@ElkimXOC)">@ElkimXOC</a></span>
     <span class="credit-sep">·</span>
@@ -377,6 +377,12 @@
         <button id="btn-close-changelog" class="icon-btn">✕</button>
       </div>
       <div class="modal-body">
+        <div class="cl-release">
+          <div class="cl-head"><span class="cl-ver">v3.5.1</span> <span class="cl-date">2026-12-22 · 2D E-Field Solver Rim Flashover Fix</span></div>
+          <ul>
+            <li><strong>Fixed Non-Monotonic Rim Flashover Warning</strong> (reported by <em>ihopethiswillfi</em> on <a class="ref-link" href="https://wizard.talk/d/762-water-wizard-simulator" target="_blank" rel="noopener noreferrer">#762 ↗</a>): Separated localized foil-edge corona from full rim creepage flashover, replaced the cross-dielectric central difference with one-sided exterior air differences, and removed the double-counted humid foil-lip multiplier so rim stress scales smoothly &amp; monotonically from 40% to 95% foil wrap (and fixed a 1-cell grid-aliasing blip at 80% on sleeved beakers).</li>
+          </ul>
+        </div>
         <div class="cl-release">
           <div class="cl-head"><span class="cl-ver">v3.5.0</span> <span class="cl-date">2026-12-21 · Potions Pack (Milk, OJ, Tea, Coffee) &amp; Diagnostic Taste Check</span></div>
           <ul>
